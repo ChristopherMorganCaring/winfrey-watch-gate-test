@@ -45,7 +45,7 @@
         : '';
       const details = `<span class="item-details"><b>${safe(item.title || 'Private content')}</b><small>${safe(item.description || '')}</small></span>`;
       return item.content_code
-        ? `<article class="content-tile">${media}${details}<button class="content-buy" data-item-code="${safe(item.content_code)}">🔒 ${safe(item.price_label || 'View unlock options')} · Purchase in Telegram →</button></article>`
+        ? `<article class="content-tile">${media}${details}<button class="content-buy" data-item-code="${safe(item.content_code)}">${safe(item.price_label || '$' + Number(item.price_usd || 0).toFixed(2))}</button></article>`
         : `<div class="content-tile">${media}${details}</div>`;
     }).join('');
     const preview = assetUrl(creator.preview_image);
@@ -56,7 +56,6 @@
         <h2>${safe(creator.name)}</h2>
         <div class="card-tags">${(creator.tags || []).map((tag) => `<span class="tag">${safe(tag)}</span>`).join('')}</div>
         <p>${safe(creator.bio || 'More about this creator is coming soon.')}</p>
-        <div class="dialog-stats"><span>✦ ${Number(creator.followers || 0).toLocaleString()} followers</span><span>▣ ${(creator.items || []).length} items</span></div>
         ${items ? `<div class="dialog-items">${items}</div>` : '<p class="muted">New content is being prepared.</p>'}
         <p class="purchase-note">After payment is confirmed, your content is delivered in this Telegram chat.</p>
         <button class="profile-support" data-bot-action="support">Need help? Open support in Telegram →</button>
