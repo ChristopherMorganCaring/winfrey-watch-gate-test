@@ -8,6 +8,7 @@
   const featured = document.querySelector('#featured-list');
   const empty = document.querySelector('#empty-state');
   const dialog = document.querySelector('#creator-dialog');
+  let previewObserver = null;
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const assetUrl = (value) => {
     if (!value) return '';
@@ -39,7 +40,7 @@
       const previewUrl = assetUrl(item.preview_url);
       const media = previewUrl
         ? (item.preview_media_type === 'video'
-          ? `<video class="item-preview" src="${safe(previewUrl)}" controls muted playsinline preload="metadata"></video>`
+          ? `<video class="item-preview" src="${safe(previewUrl)}" muted playsinline loop autoplay preload="metadata"></video>`
           : `<img class="item-preview" src="${safe(previewUrl)}" alt="Preview for ${safe(item.title || 'creator content')}" loading="lazy" />`)
         : '';
       const details = `<span class="item-details"><b>${safe(item.title || 'Private content')}</b><small>${safe(item.description || '')}</small></span>`;
@@ -49,7 +50,7 @@
     }).join('');
     const preview = assetUrl(creator.preview_image);
     document.querySelector('#dialog-content').innerHTML = `
-      <div class="dialog-cover">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" />` : ''}<span class="cover-initial">${safe(initials(creator.name))}</span></div>
+      <div class="dialog-cover${preview ? ' has-photo' : ''}">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" />` : ''}<span class="cover-initial">${safe(initials(creator.name))}</span></div>
       <div class="dialog-content">
         <span class="eyebrow">${creator.verified ? '✓ VERIFIED CREATOR' : 'MEET THE CREATOR'}</span>
         <h2>${safe(creator.name)}</h2>
@@ -61,6 +62,34 @@
         <button class="profile-support" data-bot-action="support">Need help? Open support in Telegram →</button>
       </div>`;
     dialog.showModal();
+    activatePreviewPlayback();
+  }
+
+  function playPreview(video) {
+    document.querySelectorAll('video.item-preview').forEach((other) => {
+      if (other !== video) other.pause();
+    });
+    video.play().catch(() => {});
+  }
+
+  function activatePreviewPlayback() {
+    previewObserver?.disconnect();
+    const videos = [...dialog.querySelectorAll('video.item-preview')];
+    if (!videos.length) return;
+    if (!('IntersectionObserver' in window)) {
+      videos.forEach(playPreview);
+      return;
+    }
+    previewObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          playPreview(entry.target);
+        } else {
+          entry.target.pause();
+        }
+      });
+    }, { root: dialog, threshold: [0, 0.6] });
+    videos.forEach((video) => previewObserver.observe(video));
   }
 
   function card(creator) {
@@ -69,7 +98,7 @@
     const preview = assetUrl(creator.preview_image);
     return `<article class="creator-card">
       <button class="cover-button" data-profile="${safe(creator.id)}" aria-label="View ${safe(creator.name)} profile">
-        <div class="card-cover">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" loading="lazy" />` : ''}<span class="cover-badge">${badge}</span><span class="cover-initial">${safe(initials(creator.name))}</span><span class="cover-play">↗</span></div>
+        <div class="card-cover${preview ? ' has-photo' : ''}">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" loading="lazy" />` : ''}<span class="cover-badge">${badge}</span><span class="cover-initial">${safe(initials(creator.name))}</span><span class="cover-play">↗</span></div>
       </button>
       <div class="card-body"><h3 class="creator-title">${safe(creator.name)} ${creator.verified ? '<span class="verified" title="Verified">✓</span>' : ''}</h3>
       <div class="card-tags">${tags}</div>
@@ -123,6 +152,12 @@
     render();
   });
   document.body.addEventListener('click', (event) => {
+    const previewVideo = event.target.closest('video.item-preview');
+    if (previewVideo) {
+      if (previewVideo.paused) playPreview(previewVideo);
+      else previewVideo.pause();
+      return;
+    }
     const profileButton = event.target.closest('[data-profile]');
     if (profileButton) {
       const creator = state.creators.find((person) => String(person.id) === profileButton.dataset.profile);
@@ -140,6 +175,11 @@
   document.querySelector('#profile-shortcut').addEventListener('click', () => { state.tab = 'profile'; render(); });
   document.querySelector('#dialog-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    previewObserver?.disconnect();
+    previewObserver = null;
+    dialog.querySelectorAll('video.item-preview').forEach((video) => video.pause());
+  });
   const firstName = tg?.initDataUnsafe?.user?.first_name;
   if (firstName) document.querySelector('#profile-name').textContent = `, ${firstName}`;
   const params = new URLSearchParams(location.search);
