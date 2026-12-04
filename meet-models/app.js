@@ -154,8 +154,14 @@
   document.body.addEventListener('click', (event) => {
     const previewVideo = event.target.closest('video.item-preview');
     if (previewVideo) {
-      if (previewVideo.paused) playPreview(previewVideo);
-      else previewVideo.pause();
+      if (previewVideo.paused) {
+        previewVideo.muted = false;
+        playPreview(previewVideo);
+      } else if (previewVideo.muted) {
+        previewVideo.muted = false;
+      } else {
+        previewVideo.pause();
+      }
       return;
     }
     const profileButton = event.target.closest('[data-profile]');
