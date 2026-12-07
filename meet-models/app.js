@@ -18,6 +18,14 @@
     } catch { return ''; }
   };
   const initials = (name) => String(name || 'M').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
+  const priceInDiamonds = (item) => {
+    const dollars = Number(item.price_usd || 0);
+    if (dollars <= 0) return 'FREE';
+    const amount = Number.isFinite(Number(item.price_diamonds))
+      ? Number(item.price_diamonds)
+      : Math.ceil(dollars * 20);
+    return `💎 ${amount.toLocaleString()}`;
+  };
 
   function visibleCreators() {
     const q = state.query.trim().toLowerCase();
@@ -45,7 +53,7 @@
         : '';
       const details = `<span class="item-details"><b>${safe(item.title || 'Private content')}</b><small>${safe(item.description || '')}</small></span>`;
       return item.content_code
-        ? `<article class="content-tile">${media}${details}<button class="content-buy" data-item-code="${safe(item.content_code)}">${safe(item.price_label || '$' + Number(item.price_usd || 0).toFixed(2))}</button></article>`
+        ? `<article class="content-tile">${media}${details}<button class="content-buy" data-item-code="${safe(item.content_code)}">${safe(priceInDiamonds(item))}</button></article>`
         : `<div class="content-tile">${media}${details}</div>`;
     }).join('');
     const preview = assetUrl(creator.preview_image);
@@ -60,7 +68,7 @@
         <p class="purchase-note">After payment is confirmed, your content is delivered in this Telegram chat.</p>
         <button class="profile-support" data-bot-action="support">Need help? Open support in Telegram →</button>
       </div>`;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     activatePreviewPlayback();
   }
 
@@ -101,7 +109,7 @@
       </button>
       <div class="card-body"><h3 class="creator-title">${safe(creator.name)} ${creator.verified ? '<span class="verified" title="Verified">✓</span>' : ''}</h3>
       <div class="card-tags">${tags}</div>
-      <div class="card-meta"><span>✦ ${Number(creator.followers || 0).toLocaleString()}</span><button class="text-button" data-profile="${safe(creator.id)}">View profile　→</button></div></div>
+      <div class="card-meta"><button class="text-button" data-profile="${safe(creator.id)}">View profile　→</button></div></div>
     </article>`;
   }
 
@@ -189,27 +197,63 @@
   if (firstName) document.querySelector('#profile-name').textContent = `, ${firstName}`;
   const params = new URLSearchParams(location.search);
   const startCreator = params.get('creator');
+  let firstDirectoryLoad = true;
 
-  fetch('./data/creators.json', { cache: 'no-store' })
-    .then((response) => { if (!response.ok) throw new Error('Feed unavailable'); return response.json(); })
-    .then((data) => {
+  async function fetchDirectoryFeed() {
+    const apiUrl = `https://api.github.com/repos/ChristopherMorganCaring/winfrey-watch-gate-test/contents/meet-models/data/creators.json?ref=main&_=${Date.now()}`;
+    try {
+      const response = await fetch(apiUrl, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!response.ok) throw new Error('Directory unavailable');
+      const file = await response.json();
+      const binary = atob(String(file.content || '').replace(/\s/g, ''));
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (apiError) {
+      const response = await fetch(`./data/creators.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw apiError;
+      return response.json();
+    }
+  }
+
+  async function loadCreatorDirectory(manual = false) {
+    const refreshButton = document.querySelector('#refresh-directory');
+    refreshButton?.classList.add('loading');
+    try {
+      const data = await fetchDirectoryFeed();
       const feed = Array.isArray(data) ? data.filter((creator) => creator && creator.id && creator.name) : [];
       const creator = startCreator ? feed.find((person) => String(person.id) === startCreator) : null;
       state.creators = creator ? [creator] : [];
+      const shouldOpenProfile = firstDirectoryLoad && Boolean(creator);
+      firstDirectoryLoad = false;
       render();
       if (!startCreator) {
-        document.querySelector('#empty-title').textContent = 'Pilot profile not configured';
-        document.querySelector('#empty-copy').textContent = 'Open this Mini App using the test bot link configured for the pilot model.';
+        document.querySelector('#empty-title').textContent = 'Creator page unavailable';
+        document.querySelector('#empty-copy').textContent = 'Ask the creator for their WINFREY link.';
       } else if (!creator) {
-        document.querySelector('#empty-title').textContent = 'Profile is not available';
-        document.querySelector('#empty-copy').textContent = 'This creator profile is not published yet. Please try again later.';
-      } else {
+        document.querySelector('#empty-title').textContent = 'Creator not found';
+        document.querySelector('#empty-copy').textContent = 'Check the link and try again.';
+      } else if (shouldOpenProfile || dialog.open) {
         showProfile(creator);
       }
-    })
-    .catch(() => {
-      document.querySelector('#empty-title').textContent = 'Could not load the directory';
-      document.querySelector('#empty-copy').textContent = 'Please try again in a moment.';
-      render();
-    });
+      if (manual) toast('Profile is up to date.');
+    } catch {
+      if (!state.creators.length) {
+        document.querySelector('#empty-title').textContent = 'Profiles unavailable';
+        document.querySelector('#empty-copy').textContent = 'Please try again shortly.';
+        render();
+      }
+      if (manual) toast('Could not refresh right now. Try again shortly.');
+    } finally {
+      refreshButton?.classList.remove('loading');
+    }
+  }
+
+  document.querySelector('#refresh-directory')?.addEventListener('click', () => loadCreatorDirectory(true));
+  loadCreatorDirectory();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadCreatorDirectory();
+  });
 })();

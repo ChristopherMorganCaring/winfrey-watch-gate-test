@@ -18,3 +18,5 @@
 .pilot-mode .profile-dialog{max-height:94dvh}
 .purchase-note{margin:18px 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;color:#c1b4c2;font-size:11px;line-height:1.6}
 .profile-support{width:100%;padding:12px;border:1px solid rgba(237,115,164,.35);border-radius:10px;background:rgba(206,85,141,.12);color:var(--pink2);font-size:12px;font-weight:700;cursor:pointer}
+
+.refresh-button{height:34px;width:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--panel2);color:var(--text);font-size:22px;cursor:pointer}.pilot-mode .refresh-button{display:grid!important;position:absolute;right:24px;top:20px}@media(max-width:450px){.pilot-mode .refresh-button{right:15px;top:15px}}

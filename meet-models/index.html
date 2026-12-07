@@ -20,6 +20,7 @@
           <span aria-hidden="true">⌕</span>
           <input id="search" type="search" placeholder="Search creators" autocomplete="off" />
         </label>
+        <button class="refresh-button" id="refresh-directory" aria-label="Refresh creator profile" title="Refresh">↻</button>
         <button class="avatar-button" id="profile-shortcut" aria-label="Open profile">☺</button>
       </header>
 
@@ -62,15 +63,14 @@
       <section class="secondary-screen hidden" id="earn-screen" aria-labelledby="earn-title">
         <span class="eyebrow">A LITTLE SOMETHING EXTRA</span>
         <h1 id="earn-title">Earn as you<br /><em>explore.</em></h1>
-        <p>Check in daily, invite friends, and earn Coins in the bot. Use them on Free / Promo Vault content.</p>
-        <div class="earn-card"><span>🎁</span><div><strong>Daily check-in</strong><small>Claim your daily Coins in the bot</small></div><button data-bot-action="checkin">Open ↗</button></div>
-        <div class="earn-card"><span>👥</span><div><strong>Invite friends</strong><small>Earn Coins for confirmed referrals</small></div><button data-bot-action="affiliate">Open ↗</button></div>
+        <p>Invite friends and earn Diamonds. Your referral dashboard shows pending and verified invites.</p>
+        <div class="earn-card"><span>👥</span><div><strong>Invite friends</strong><small>Earn 20 Diamonds for each verified referral</small></div><button data-bot-action="affiliate">Open ↗</button></div>
       </section>
 
       <section class="secondary-screen hidden" id="profile-screen" aria-labelledby="profile-title">
         <span class="eyebrow">YOUR ACCOUNT</span>
         <h1 id="profile-title">Welcome<span id="profile-name"></span>.</h1>
-        <p>Your account, Coins, and unlocked content are managed securely in the Telegram bot.</p>
+        <p>Your account, Diamond balance, referral progress, and unlocked content are managed in the Telegram bot.</p>
         <button class="primary-button" data-close-app>Return to the bot <span>↗</span></button>
       </section>
 
