@@ -138,17 +138,26 @@
     }
   }
 
-  function shareUrl(creatorId, contentCode) {
+  async function publicDropId(creatorId, contentCode) {
+    const input = new TextEncoder().encode(`${creatorId}:${contentCode}`);
+    const digest = await crypto.subtle.digest('SHA-256', input);
+    return [...new Uint8Array(digest)].slice(0, 8).map((value) => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function shareUrl(creatorId, shareId) {
     const url = new URL(location.href);
     url.search = '';
     url.hash = '';
-    url.searchParams.set('creator', creatorId);
-    if (contentCode) url.searchParams.set('item', contentCode);
+    const creator = state.creators.find((person) => String(person.id) === String(creatorId));
+    const creatorSlug = creator?.username || String(creator?.name || creatorId)
+      .toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+    url.searchParams.set('creator', creatorSlug || String(creatorId));
+    if (shareId) url.searchParams.set('item', shareId);
     return url.href;
   }
 
-  async function copyLink(creatorId, contentCode) {
-    const url = shareUrl(creatorId, contentCode);
+  async function copyLink(creatorId, shareId) {
+    const url = await shareUrl(creatorId, shareId);
     try {
       await navigator.clipboard.writeText(url);
       toast('Link copied.');
@@ -239,7 +248,7 @@
         ${drop.description ? `<p class="drop-description">${safe(drop.description)}</p>` : ''}
         <div class="drop-actions">
           <button class="buy-button" data-buy-code="${code}">${safe(priceLabel(drop))}<span>Unlock</span></button>
-          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${code}" aria-label="Copy content link">Share</button>
+          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${safe(drop.share_id || '')}" aria-label="Copy content link">Share</button>
         </div>
       </div>
     </article>`;
@@ -305,7 +314,7 @@
     error.classList.add('hidden');
     if (!tg?.initData) {
       loading.classList.add('hidden');
-      error.textContent = 'Open WINFREY inside Telegram to see your account details.';
+      error.textContent = 'Open WINFREY from the bot’s Menu button to see your account details.';
       error.classList.remove('hidden');
       return;
     }
@@ -514,14 +523,21 @@
       state.creators = Array.isArray(data)
         ? data.filter((creator) => creator && creator.id && creator.name) : [];
       state.drops = allDrops();
+      await Promise.all(state.drops.map(async (drop) => {
+        if (!drop.share_id) drop.share_id = await publicDropId(drop.creator.id, drop.content_code);
+      }));
       render();
       if (startCreator && !initialProfileOpened) {
-        const creator = state.creators.find((person) => String(person.id) === startCreator);
+        const creator = state.creators.find((person) =>
+          String(person.id) === startCreator || String(person.username || '').toLowerCase() === startCreator.toLowerCase() ||
+          String(person.name || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') === startCreator.toLowerCase());
         if (creator) {
           showProfile(creator);
           if (startItem) {
+            const targetDrop = state.drops.find((drop) =>
+              String(drop.creator.id) === String(creator.id) && String(drop.share_id) === startItem);
             const card = [...dialog.querySelectorAll('[data-content-code]')]
-              .find((element) => element.dataset.contentCode === startItem);
+              .find((element) => element.dataset.contentCode === targetDrop?.content_code);
             card?.scrollIntoView({ block: 'center' });
           }
         }
