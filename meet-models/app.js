@@ -1,211 +1,417 @@
 (() => {
   const tg = window.Telegram?.WebApp;
+  const PROFILE_API_URL = 'https://winfreytest.onrender.com/api/profile';
   tg?.ready();
   tg?.expand();
 
-  const state = { creators: [], filter: 'all', query: '', tab: 'home' };
-  const grid = document.querySelector('#creator-grid');
+  const state = { creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved() };
+  const grid = document.querySelector('#drop-grid');
   const featured = document.querySelector('#featured-list');
   const empty = document.querySelector('#empty-state');
   const dialog = document.querySelector('#creator-dialog');
+  const toastNode = document.querySelector('#toast');
   let previewObserver = null;
-  const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const assetUrl = (value) => {
+  let toastTimer;
+  let billboardTimer = null;
+  let billboardExpiryTimer = null;
+  const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+
+  function loadSaved() {
+    try { return new Set(JSON.parse(localStorage.getItem('winfrey:saved-drops') || '[]')); }
+    catch { return new Set(); }
+  }
+
+  function assetUrl(value) {
     if (!value) return '';
     try {
       const url = new URL(value, location.href);
-      return url.protocol === 'https:' || (url.origin === location.origin && !String(value).startsWith('//')) ? url.href : '';
+      return url.protocol === 'https:' || (url.origin === location.origin && !String(value).startsWith('//'))
+        ? url.href : '';
     } catch { return ''; }
-  };
-  const initials = (name) => String(name || 'M').trim().split(/\s+/).slice(0, 2).map((part) => part[0] || '').join('').toUpperCase();
-  const priceInDiamonds = (item) => {
-    const dollars = Number(item.price_usd || 0);
-    if (dollars <= 0) return 'FREE';
-    const amount = Number.isFinite(Number(item.price_diamonds))
-      ? Number(item.price_diamonds)
-      : Math.ceil(dollars * 20);
-    return `💎 ${amount.toLocaleString()}`;
-  };
-
-  function visibleCreators() {
-    const q = state.query.trim().toLowerCase();
-    const matching = state.creators.filter((creator) => {
-      const tags = (creator.tags || []).map((tag) => String(tag).toLowerCase());
-      const matchesFilter = state.filter === 'all' ||
-        (state.filter === 'hot' && creator.hot) ||
-        (state.filter === 'verified' && creator.verified) ||
-        tags.some((tag) => tag.includes(state.filter));
-      const matchesQuery = !q || `${creator.name || ''} ${creator.bio || ''} ${tags.join(' ')}`.toLowerCase().includes(q);
-      return matchesFilter && matchesQuery;
-    });
-    return state.tab === 'trending'
-      ? matching.sort((a, b) => Number(Boolean(b.hot)) - Number(Boolean(a.hot)) || Number(b.followers || 0) - Number(a.followers || 0))
-      : matching;
   }
 
-  function showProfile(creator) {
-    const items = (creator.items || []).map((item) => {
-      const previewUrl = assetUrl(item.preview_url);
-      const media = previewUrl
-        ? (item.preview_media_type === 'video'
-          ? `<video class="item-preview" src="${safe(previewUrl)}" muted playsinline loop autoplay preload="metadata"></video>`
-          : `<img class="item-preview" src="${safe(previewUrl)}" alt="Preview for ${safe(item.title || 'creator content')}" loading="lazy" />`)
-        : '';
-      const details = `<span class="item-details"><b>${safe(item.title || 'Private content')}</b><small>${safe(item.description || '')}</small></span>`;
-      return item.content_code
-        ? `<article class="content-tile">${media}${details}<button class="content-buy" data-item-code="${safe(item.content_code)}">${safe(priceInDiamonds(item))}</button></article>`
-        : `<div class="content-tile">${media}${details}</div>`;
-    }).join('');
-    const preview = assetUrl(creator.preview_image);
-    document.querySelector('#dialog-content').innerHTML = `
-      <div class="dialog-cover${preview ? ' has-photo' : ''}">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" />` : ''}<span class="cover-initial">${safe(initials(creator.name))}</span></div>
-      <div class="dialog-content">
-        <span class="eyebrow">${creator.verified ? '✓ VERIFIED CREATOR' : 'MEET THE CREATOR'}</span>
-        <h2>${safe(creator.name)}</h2>
-        <div class="card-tags">${(creator.tags || []).map((tag) => `<span class="tag">${safe(tag)}</span>`).join('')}</div>
-        <p>${safe(creator.bio || 'More about this creator is coming soon.')}</p>
-        ${items ? `<div class="dialog-items">${items}</div>` : '<p class="muted">New content is being prepared.</p>'}
-        <p class="purchase-note">After payment is confirmed, your content is delivered in this Telegram chat.</p>
-        <button class="profile-support" data-bot-action="support">Need help? Open support in Telegram →</button>
-      </div>`;
-    if (!dialog.open) dialog.showModal();
-    activatePreviewPlayback();
+  function renderBillboard(payload) {
+    const region = document.querySelector('#billboard');
+    clearTimeout(billboardTimer);
+    clearInterval(billboardExpiryTimer);
+    region.replaceChildren();
+    region.classList.add('hidden');
+    if (!payload || !Array.isArray(payload.items) || !payload.items.length) return;
+    if (payload.expires_at && Date.parse(payload.expires_at) <= Date.now()) return;
+    if (payload.expires_at) {
+      billboardExpiryTimer = setInterval(() => {
+        if (Date.parse(payload.expires_at) <= Date.now()) {
+          clearInterval(billboardExpiryTimer);
+          region.classList.add('hidden');
+        }
+      }, 15000);
+    }
+
+    const items = payload.items.filter((item) => item && ['photo', 'video'].includes(item.type) && assetUrl(item.url));
+    if (!items.length) return;
+    region.classList.remove('hidden');
+    const media = document.createElement('div');
+    media.className = 'billboard-media';
+    const badge = document.createElement('span');
+    badge.className = 'billboard-label';
+    badge.textContent = 'SPONSORED';
+    region.append(media, badge);
+
+    let current = 0;
+    const seconds = Math.max(3, Math.min(15, Number(payload.slide_seconds) || 5));
+    const show = () => {
+      const item = items[current];
+      const url = assetUrl(item.url);
+      let targetUrl = '';
+      try {
+        const parsed = new URL(item.target_url);
+        if (parsed.protocol === 'https:') targetUrl = parsed.href;
+      } catch {}
+      region.classList.toggle('billboard-clickable', Boolean(targetUrl));
+      let cta = region.querySelector('.billboard-cta');
+      if (targetUrl && !cta) {
+        cta = document.createElement('span');
+        cta.className = 'billboard-cta';
+        cta.textContent = 'Open ↗';
+        region.append(cta);
+      } else if (!targetUrl && cta) {
+        cta.remove();
+      }
+      region.onclick = targetUrl ? (event) => {
+        if (event.target.closest('.billboard-label')) return;
+        if (/^https:\/\/(t\.me|telegram\.me)\//i.test(targetUrl) && tg?.openTelegramLink) tg.openTelegramLink(targetUrl);
+        else if (tg?.openLink) tg.openLink(targetUrl);
+        else window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      } : null;
+      const element = item.type === 'video' ? document.createElement('video') : document.createElement('img');
+      element.className = 'billboard-asset';
+      if (item.type === 'video') {
+        element.src = url;
+        element.muted = true;
+        element.defaultMuted = true;
+        element.playsInline = true;
+        element.autoplay = true;
+        element.loop = items.length === 1;
+        element.setAttribute('muted', '');
+        element.setAttribute('playsinline', '');
+        element.addEventListener('ended', () => {
+          if (items.length > 1) advance();
+        }, { once: true });
+        element.play().catch(() => {});
+        if (items.length > 1) billboardTimer = setTimeout(advance, 15000);
+      } else {
+        element.src = url;
+        element.alt = 'WINFREY sponsored billboard';
+        if (items.length > 1) billboardTimer = setTimeout(advance, seconds * 1000);
+      }
+      media.replaceChildren(element);
+    };
+    const advance = () => {
+      clearTimeout(billboardTimer);
+      current = (current + 1) % items.length;
+      show();
+    };
+    show();
   }
 
-  function playPreview(video) {
-    document.querySelectorAll('video.item-preview').forEach((other) => {
-      if (other !== video) other.pause();
-    });
-    video.play().catch(() => {});
+  async function loadBillboard() {
+    try {
+      const apiUrl = `https://api.github.com/repos/ChristopherMorganCaring/winfrey-watch-gate-test/contents/meet-models/data/billboard.json?ref=main&_=${Date.now()}`;
+      let payload;
+      try {
+        const response = await fetch(apiUrl, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
+        if (!response.ok) throw new Error('GitHub billboard feed unavailable');
+        const file = await response.json();
+        const binary = atob(String(file.content || '').replace(/\s/g, ''));
+        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        payload = JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        const response = await fetch(`./data/billboard.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('No active billboard');
+        payload = await response.json();
+      }
+      renderBillboard(payload);
+    } catch {
+      renderBillboard(null);
+    }
   }
 
-  function activatePreviewPlayback() {
-    previewObserver?.disconnect();
-    const videos = [...dialog.querySelectorAll('video.item-preview')];
-    if (!videos.length) return;
-    if (!('IntersectionObserver' in window)) {
-      videos.forEach(playPreview);
+  function shareUrl(creatorId, contentCode) {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('creator', creatorId);
+    if (contentCode) url.searchParams.set('item', contentCode);
+    return url.href;
+  }
+
+  async function copyLink(creatorId, contentCode) {
+    const url = shareUrl(creatorId, contentCode);
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Link copied.');
+    } catch {
+      window.prompt('Copy this WINFREY link:', url);
+    }
+  }
+
+  function openPurchase(contentCode) {
+    if (!/^[A-Za-z0-9_-]{1,48}$/.test(contentCode)) {
+      toast('This drop is unavailable.');
       return;
     }
-    previewObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-          playPreview(entry.target);
-        } else {
-          entry.target.pause();
-        }
-      });
-    }, { root: dialog, threshold: [0, 0.6] });
-    videos.forEach((video) => previewObserver.observe(video));
+    try { sessionStorage.setItem('winfrey:scroll', String(window.scrollY)); } catch {}
+    const url = `https://t.me/WinfreyBot?start=buy_${encodeURIComponent(contentCode)}`;
+    if (tg?.openTelegramLink) tg.openTelegramLink(url);
+    else window.location.href = url;
   }
 
-  function card(creator) {
-    const tags = (creator.tags || []).slice(0, 3).map((tag) => `<span class="tag">${safe(tag)}</span>`).join('');
-    const badge = creator.hot ? '🔥 TRENDING' : creator.featured ? '✦ FEATURED' : 'MEET THE CREATOR';
-    const preview = assetUrl(creator.preview_image);
-    return `<article class="creator-card">
-      <button class="cover-button" data-profile="${safe(creator.id)}" aria-label="View ${safe(creator.name)} profile">
-        <div class="card-cover${preview ? ' has-photo' : ''}">${preview ? `<img class="cover-photo" src="${safe(preview)}" alt="" loading="lazy" />` : ''}<span class="cover-badge">${badge}</span><span class="cover-initial">${safe(initials(creator.name))}</span><span class="cover-play">↗</span></div>
-      </button>
-      <div class="card-body"><h3 class="creator-title">${safe(creator.name)} ${creator.verified ? '<span class="verified" title="Verified">✓</span>' : ''}</h3>
-      <div class="card-tags">${tags}</div>
-      <div class="card-meta"><button class="text-button" data-profile="${safe(creator.id)}">View profile　→</button></div></div>
+  function openBotAccount() {
+    if (tg?.openTelegramLink) tg.openTelegramLink('https://t.me/WinfreyBot');
+    else window.location.href = 'https://t.me/WinfreyBot';
+  }
+
+  function priceLabel(item) {
+    const price = Number(item.price_usd || 0);
+    if (price <= 0) return 'FREE';
+    const diamonds = Number.isFinite(Number(item.price_diamonds))
+      ? Number(item.price_diamonds) : Math.ceil(price * 20);
+    return `💎 ${diamonds.toLocaleString()}`;
+  }
+
+  function allDrops() {
+    return state.creators.flatMap((creator) =>
+      (Array.isArray(creator.items) ? creator.items : []).map((item) => ({ ...item, creator })));
+  }
+
+  function filteredDrops() {
+    let drops = state.drops;
+    if (state.tab === 'saved') drops = drops.filter((drop) => state.saved.has(drop.content_code));
+    if (state.tab === 'trending') {
+      drops = drops.filter((drop) => Number(drop.buyers_7d || 0) > 0)
+        .sort((a, b) => Number(b.buyers_7d || 0) - Number(a.buyers_7d || 0));
+    }
+    if (state.filter === 'video') drops = drops.filter((drop) => drop.preview_media_type === 'video');
+    if (state.filter === 'photo') drops = drops.filter((drop) => drop.preview_media_type === 'photo');
+    if (state.filter === 'vip') drops = drops.filter((drop) =>
+      (drop.creator.tags || []).some((tag) => String(tag).toLowerCase().includes('vip')));
+    if (state.filter === 'verified') drops = drops.filter((drop) => drop.creator.verified);
+    const query = state.query.trim().toLowerCase();
+    if (query) drops = drops.filter((drop) =>
+      `${drop.title || ''} ${drop.description || ''} ${drop.creator.name || ''} ${(drop.creator.tags || []).join(' ')}`
+        .toLowerCase().includes(query));
+    return drops;
+  }
+
+  function previewMarkup(drop, featuredCard = false) {
+    const url = assetUrl(drop.preview_url);
+    if (!url) return '<div class="media-placeholder" aria-label="Preview unavailable"><span>✦</span></div>';
+    if (drop.preview_media_type === 'video') {
+      return `<video class="drop-preview" src="${safe(url)}" muted playsinline loop autoplay preload="metadata" aria-label="Video preview for ${safe(drop.title || 'creator drop')}"></video>`;
+    }
+    return `<img class="drop-preview" src="${safe(url)}" alt="Preview for ${safe(drop.title || 'creator drop')}" loading="lazy" />`;
+  }
+
+  function creatorButton(creator, extraClass = '') {
+    return `<button class="creator-link ${extraClass}" data-profile-id="${safe(creator.id)}">${safe(creator.name)}${creator.verified ? '<span class="verified" aria-label="Verified">✓</span>' : ''}</button>`;
+  }
+
+  function dropCard(drop, featuredCard = false) {
+    const creator = drop.creator;
+    const code = safe(drop.content_code || '');
+    const saved = state.saved.has(drop.content_code);
+    const trending = Number(drop.buyers_7d || 0);
+    return `<article class="drop-card${featuredCard ? ' featured-card' : ''}" data-content-code="${code}">
+      <div class="drop-media">
+        ${previewMarkup(drop, featuredCard)}
+        ${featuredCard ? '<span class="drop-badge">✦ FEATURED</span>' : ''}
+        ${trending ? `<span class="trend-badge">↗ ${trending} buyer${trending === 1 ? '' : 's'} this week</span>` : ''}
+        <button class="save-button${saved ? ' is-saved' : ''}" data-save-code="${code}" aria-label="${saved ? 'Remove saved drop' : 'Save drop'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
+      </div>
+      <div class="drop-body">
+        <div class="drop-creator-row">
+          ${creatorButton(creator)}
+          <button class="share-button" data-share-creator="${safe(creator.id)}" aria-label="Copy creator link">↗</button>
+        </div>
+        <h3 class="drop-title">${safe(drop.title || 'Private drop')}</h3>
+        ${drop.description ? `<p class="drop-description">${safe(drop.description)}</p>` : ''}
+        <div class="drop-actions">
+          <button class="buy-button" data-buy-code="${code}">${safe(priceLabel(drop))}<span>Unlock</span></button>
+          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${code}" aria-label="Copy content link">Share</button>
+        </div>
+      </div>
     </article>`;
   }
 
-  function render() {
-    const people = visibleCreators();
-    const showHome = state.tab === 'home' || state.tab === 'trending';
-    document.querySelector('#main-content').classList.toggle('hidden', !showHome);
-    document.querySelector('#earn-screen').classList.toggle('hidden', state.tab !== 'earn');
-    document.querySelector('#profile-screen').classList.toggle('hidden', state.tab !== 'profile');
-    document.querySelectorAll('.nav-item').forEach((button) => button.classList.toggle('active', button.dataset.tab === state.tab));
-    document.querySelector('#directory-title').textContent = state.tab === 'trending' ? 'Trending now' : 'Creator directory';
-    document.querySelector('#result-count').textContent = people.length ? `${people.length} creator${people.length === 1 ? '' : 's'}` : '';
-    grid.innerHTML = people.map(card).join('');
-    const highlights = state.creators.filter((person) => person.featured);
-    featured.innerHTML = highlights.map((person) => `<button class="featured-person" data-profile="${safe(person.id)}"><span class="featured-avatar"><span>${safe(initials(person.name))}</span></span><span>${safe(person.name)}</span></button>`).join('');
-    document.querySelector('#featured-section').classList.toggle('hidden', !highlights.length || state.tab === 'trending');
-    const noMatch = !people.length;
-    empty.classList.toggle('hidden', !noMatch);
-    grid.classList.toggle('hidden', noMatch);
-    document.querySelector('#empty-title').textContent = state.creators.length && state.query ? 'No matches yet' : 'Your next favorite is on the way';
-    document.querySelector('#empty-copy').textContent = state.creators.length && state.query ? 'Try another name or category.' : 'New creator profiles will appear here as they’re published.';
+  function featuredDrops() {
+    return state.drops.filter((drop) => drop.creator.featured);
   }
 
-  function sendBotAction(payload) {
-    if (tg?.sendData) {
-      tg.sendData(JSON.stringify(payload));
+  function render() {
+    const isProfile = state.tab === 'profile';
+    document.querySelector('#main-content').classList.toggle('hidden', isProfile);
+    document.querySelector('#profile-screen').classList.toggle('hidden', !isProfile);
+    document.querySelectorAll('.nav-item').forEach((button) =>
+      button.classList.toggle('active', button.dataset.tab === state.tab));
+    document.querySelector('#open-profile').classList.toggle('active', isProfile);
+
+    const titles = {
+      explore: ['EXPLORE WINFREY', 'Latest drops'],
+      trending: ['REAL BUYER ACTIVITY', 'Trending this week'],
+      saved: ['YOUR COLLECTION', 'Saved drops'],
+    };
+    const title = titles[state.tab] || titles.explore;
+    document.querySelector('#feed-eyebrow').textContent = title[0];
+    document.querySelector('#feed-title').textContent = title[1];
+
+    const visible = filteredDrops();
+    grid.innerHTML = visible.map((drop) => dropCard(drop)).join('');
+    document.querySelector('#result-count').textContent = visible.length
+      ? `${visible.length} drop${visible.length === 1 ? '' : 's'}` : '';
+
+    const highlights = featuredDrops();
+    featured.innerHTML = highlights.map((drop) => dropCard(drop, true)).join('');
+    document.querySelector('#featured-section').classList.toggle(
+      'hidden', !highlights.length || state.tab !== 'explore' || Boolean(state.query) || state.filter !== 'all');
+
+    const hasSearch = Boolean(state.query.trim());
+    const noResults = !visible.length;
+    empty.classList.toggle('hidden', !noResults);
+    grid.classList.toggle('hidden', noResults);
+    if (state.tab === 'trending' && !hasSearch && state.filter === 'all' && !visible.length) {
+      document.querySelector('#empty-title').textContent = 'Trending is warming up';
+      document.querySelector('#empty-copy').textContent = 'Drops will appear here after real buyers unlock them.';
+    } else if (state.tab === 'saved' && !visible.length) {
+      document.querySelector('#empty-title').textContent = 'Your saved drops will be here';
+      document.querySelector('#empty-copy').textContent = 'Tap the heart on a drop to keep it close.';
+    } else if (hasSearch || state.filter !== 'all') {
+      document.querySelector('#empty-title').textContent = 'No matching drops';
+      document.querySelector('#empty-copy').textContent = 'Try another search or filter.';
+    } else {
+      document.querySelector('#empty-title').textContent = 'New drops are on the way';
+      document.querySelector('#empty-copy').textContent = 'Creator previews will appear here as they’re published.';
+    }
+    activatePreviewPlayback(document);
+  }
+
+  async function loadAccountProfile() {
+    const loading = document.querySelector('#profile-loading');
+    const content = document.querySelector('#profile-content');
+    const error = document.querySelector('#profile-error');
+    loading.classList.remove('hidden');
+    content.classList.add('hidden');
+    error.classList.add('hidden');
+    if (!tg?.initData) {
+      loading.classList.add('hidden');
+      error.textContent = 'Open WINFREY inside Telegram to see your account details.';
+      error.classList.remove('hidden');
       return;
     }
-    toast('Open this page inside Telegram to continue.');
+    try {
+      const response = await fetch(PROFILE_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ init_data: tg.initData }),
+        cache: 'no-store',
+      });
+      const profile = await response.json();
+      if (!response.ok) throw new Error(profile.error || 'Your profile is unavailable right now.');
+      document.querySelector('#account-first-name').textContent = profile.first_name || 'WINFREY member';
+      document.querySelector('#account-leaderboard-name').textContent = profile.leaderboard_name || 'WINFREY member';
+      document.querySelector('#account-telegram-username').textContent = profile.telegram_username
+        ? `@${profile.telegram_username}` : 'Telegram username not set';
+      document.querySelector('#account-diamonds').textContent = Number(profile.diamonds || 0).toLocaleString();
+      document.querySelector('#account-spent').textContent = `${Number(profile.diamonds_spent || 0).toLocaleString()} Diamonds spent`;
+      document.querySelector('#account-referral-link').textContent = profile.referral_link || '';
+      document.querySelector('#copy-referral-link').dataset.link = profile.referral_link || '';
+
+      const avatar = document.querySelector('#account-avatar-image');
+      const avatarUrl = assetUrl(profile.photo_url);
+      avatar.classList.toggle('hidden', !avatarUrl);
+      document.querySelector('#account-avatar-fallback').classList.toggle('hidden', Boolean(avatarUrl));
+      if (avatarUrl) avatar.src = avatarUrl;
+      else avatar.removeAttribute('src');
+
+      const tiers = Array.isArray(profile.tiers) ? profile.tiers : [];
+      const spent = Number(profile.diamonds_spent || 0);
+      document.querySelector('#account-current-tier').textContent = profile.current_tier || 'No tier yet';
+      document.querySelector('#account-tier-grid').innerHTML = tiers.map((tier) => {
+        const reached = spent >= Number(tier.diamonds);
+        const current = profile.current_tier === tier.name;
+        return `<div class="tier-item${reached ? ' reached' : ''}${current ? ' current' : ''}"><strong>${safe(tier.name)}</strong><span>${Number(tier.diamonds).toLocaleString()} 💎</span></div>`;
+      }).join('');
+      const next = profile.next_tier;
+      document.querySelector('#account-next-tier').textContent = next
+        ? `${Math.max(0, Number(next.diamonds) - spent).toLocaleString()} more Diamonds spent to reach ${next.name}`
+        : 'You reached the highest tier.';
+      const previous = profile.current_tier
+        ? Number(tiers.find((tier) => tier.name === profile.current_tier)?.diamonds || 0) : 0;
+      const progress = next
+        ? Math.max(0, Math.min(100, ((spent - previous) / (Number(next.diamonds) - previous)) * 100))
+        : 100;
+      document.querySelector('#account-tier-progress').style.width = `${progress}%`;
+      loading.classList.add('hidden');
+      error.classList.add('hidden');
+      content.classList.remove('hidden');
+    } catch (profileError) {
+      loading.classList.add('hidden');
+      error.textContent = profileError.message || 'Your profile is unavailable right now.';
+      error.classList.remove('hidden');
+    }
+  }
+
+  function showProfile(creator) {
+    dialog.dataset.creatorId = String(creator.id);
+    const drops = state.drops.filter((drop) => String(drop.creator.id) === String(creator.id));
+    const image = assetUrl(creator.preview_image);
+    document.querySelector('#dialog-content').innerHTML = `
+      <section class="creator-profile">
+        <div class="creator-cover${image ? ' has-photo' : ''}">${image ? `<img src="${safe(image)}" alt="" />` : '<span>✦</span>'}</div>
+        <div class="creator-profile-body">
+          <span class="eyebrow">WINFREY CREATOR</span>
+          <h2>${safe(creator.name)} ${creator.verified ? '<span class="verified">✓</span>' : ''}</h2>
+          <p>${safe(creator.bio || 'Explore this creator’s latest drops.')}</p>
+          <button class="share-link" data-share-creator="${safe(creator.id)}">Copy creator link</button>
+          <div class="profile-drops">${drops.length ? drops.map((drop) => dropCard(drop)).join('') : '<p class="muted">New drops are on the way.</p>'}</div>
+        </div>
+      </section>`;
+    if (!dialog.open) dialog.showModal();
+    activatePreviewPlayback(dialog);
+  }
+
+  function activatePreviewPlayback(root) {
+    previewObserver?.disconnect();
+    const videos = [...root.querySelectorAll('video.drop-preview')];
+    if (!videos.length) return;
+    if (!('IntersectionObserver' in window)) {
+      videos.forEach((video) => video.play().catch(() => {}));
+      return;
+    }
+    previewObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+          entry.target.play().catch(() => {});
+        } else {
+          entry.target.pause();
+        }
+      }
+    }, { threshold: [0, 0.55], root: root === dialog ? dialog : null });
+    videos.forEach((video) => previewObserver.observe(video));
   }
 
   function toast(message) {
-    let node = document.querySelector('.toast');
-    if (!node) { node = document.createElement('div'); node.className = 'toast'; document.body.append(node); }
-    node.textContent = message;
-    node.classList.add('show');
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => node.classList.remove('show'), 2200);
+    toastNode.textContent = message;
+    toastNode.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastNode.classList.remove('show'), 2100);
   }
-
-  document.querySelector('#search').addEventListener('input', (event) => { state.query = event.target.value; render(); });
-  document.querySelector('#filters').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-filter]');
-    if (!button) return;
-    state.filter = button.dataset.filter;
-    document.querySelectorAll('.chip').forEach((chip) => chip.classList.toggle('active', chip === button));
-    render();
-  });
-  document.body.addEventListener('click', (event) => {
-    const previewVideo = event.target.closest('video.item-preview');
-    if (previewVideo) {
-      if (previewVideo.paused) {
-        previewVideo.muted = false;
-        playPreview(previewVideo);
-      } else if (previewVideo.muted) {
-        previewVideo.muted = false;
-      } else {
-        previewVideo.pause();
-      }
-      return;
-    }
-    const profileButton = event.target.closest('[data-profile]');
-    if (profileButton) {
-      const creator = state.creators.find((person) => String(person.id) === profileButton.dataset.profile);
-      if (creator) showProfile(creator);
-      return;
-    }
-    const itemButton = event.target.closest('[data-item-code]');
-    if (itemButton) { sendBotAction({ doc: 'meet_models', action: 'open_item', content_code: itemButton.dataset.itemCode }); return; }
-    const tab = event.target.closest('[data-tab]');
-    if (tab) { state.tab = tab.dataset.tab; render(); return; }
-    const action = event.target.closest('[data-bot-action]');
-    if (action) { sendBotAction({ doc: 'meet_models', action: action.dataset.botAction }); return; }
-    if (event.target.closest('[data-close-app]')) { tg?.close(); return; }
-  });
-  document.querySelector('#profile-shortcut').addEventListener('click', () => { state.tab = 'profile'; render(); });
-  document.querySelector('#dialog-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
-  dialog.addEventListener('close', () => {
-    previewObserver?.disconnect();
-    previewObserver = null;
-    dialog.querySelectorAll('video.item-preview').forEach((video) => video.pause());
-  });
-  const firstName = tg?.initDataUnsafe?.user?.first_name;
-  if (firstName) document.querySelector('#profile-name').textContent = `, ${firstName}`;
-  const params = new URLSearchParams(location.search);
-  const startCreator = params.get('creator');
-  let firstDirectoryLoad = true;
 
   async function fetchDirectoryFeed() {
     const apiUrl = `https://api.github.com/repos/ChristopherMorganCaring/winfrey-watch-gate-test/contents/meet-models/data/creators.json?ref=main&_=${Date.now()}`;
     try {
-      const response = await fetch(apiUrl, {
-        cache: 'no-store',
-        headers: { Accept: 'application/vnd.github+json' },
-      });
+      const response = await fetch(apiUrl, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
       if (!response.ok) throw new Error('Directory unavailable');
       const file = await response.json();
       const binary = atob(String(file.content || '').replace(/\s/g, ''));
@@ -218,42 +424,132 @@
     }
   }
 
-  async function loadCreatorDirectory(manual = false) {
-    const refreshButton = document.querySelector('#refresh-directory');
-    refreshButton?.classList.add('loading');
+  function toggleSaved(code) {
+    if (state.saved.has(code)) state.saved.delete(code);
+    else state.saved.add(code);
+    try { localStorage.setItem('winfrey:saved-drops', JSON.stringify([...state.saved])); } catch {}
+    render();
+    toast(state.saved.has(code) ? 'Saved for later.' : 'Removed from saved.');
+  }
+
+  document.querySelector('#search').addEventListener('input', (event) => {
+    state.query = event.target.value;
+    render();
+  });
+  document.querySelector('#filters').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+    state.filter = button.dataset.filter;
+    document.querySelectorAll('.chip').forEach((chip) => chip.classList.toggle('active', chip === button));
+    render();
+  });
+  document.body.addEventListener('click', (event) => {
+    if (event.target.closest('#open-profile')) {
+      state.tab = 'profile';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      loadAccountProfile();
+      return;
+    }
+    if (event.target.closest('#copy-referral-link')) {
+      const link = event.target.closest('#copy-referral-link').dataset.link;
+      if (link) {
+        const copyResult = navigator.clipboard?.writeText(link);
+        if (copyResult) copyResult.then(() => toast('Referral link copied.'))
+          .catch(() => window.prompt('Copy your WINFREY referral link:', link));
+        else window.prompt('Copy your WINFREY referral link:', link);
+      }
+      return;
+    }
+    const share = event.target.closest('[data-share-creator]');
+    if (share) {
+      copyLink(share.dataset.shareCreator, share.dataset.shareItem);
+      return;
+    }
+    const save = event.target.closest('[data-save-code]');
+    if (save) {
+      toggleSaved(save.dataset.saveCode);
+      return;
+    }
+    const buy = event.target.closest('[data-buy-code]');
+    if (buy) {
+      openPurchase(buy.dataset.buyCode);
+      return;
+    }
+    const profile = event.target.closest('[data-profile-id]');
+    if (profile) {
+      const creator = state.creators.find((person) => String(person.id) === profile.dataset.profileId);
+      if (creator) showProfile(creator);
+      return;
+    }
+    const tab = event.target.closest('[data-tab]');
+    if (tab) {
+      state.tab = tab.dataset.tab;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (event.target.closest('[data-open-bot]')) {
+      openBotAccount();
+      return;
+    }
+  });
+
+  document.querySelector('#dialog-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    previewObserver?.disconnect();
+    previewObserver = null;
+    dialog.querySelectorAll('video.drop-preview').forEach((video) => video.pause());
+  });
+
+  const params = new URLSearchParams(location.search);
+  const startCreator = params.get('creator');
+  const startItem = params.get('item');
+  let initialProfileOpened = false;
+
+  async function loadDirectory() {
     try {
       const data = await fetchDirectoryFeed();
-      const feed = Array.isArray(data) ? data.filter((creator) => creator && creator.id && creator.name) : [];
-      const creator = startCreator ? feed.find((person) => String(person.id) === startCreator) : null;
-      state.creators = creator ? [creator] : [];
-      const shouldOpenProfile = firstDirectoryLoad && Boolean(creator);
-      firstDirectoryLoad = false;
+      state.creators = Array.isArray(data)
+        ? data.filter((creator) => creator && creator.id && creator.name) : [];
+      state.drops = allDrops();
       render();
-      if (!startCreator) {
-        document.querySelector('#empty-title').textContent = 'Creator page unavailable';
-        document.querySelector('#empty-copy').textContent = 'Ask the creator for their WINFREY link.';
-      } else if (!creator) {
-        document.querySelector('#empty-title').textContent = 'Creator not found';
-        document.querySelector('#empty-copy').textContent = 'Check the link and try again.';
-      } else if (shouldOpenProfile || dialog.open) {
-        showProfile(creator);
+      if (startCreator && !initialProfileOpened) {
+        const creator = state.creators.find((person) => String(person.id) === startCreator);
+        if (creator) {
+          showProfile(creator);
+          if (startItem) {
+            const card = [...dialog.querySelectorAll('[data-content-code]')]
+              .find((element) => element.dataset.contentCode === startItem);
+            card?.scrollIntoView({ block: 'center' });
+          }
+        }
+        initialProfileOpened = true;
       }
-      if (manual) toast('Profile is up to date.');
     } catch {
       if (!state.creators.length) {
-        document.querySelector('#empty-title').textContent = 'Profiles unavailable';
+        document.querySelector('#empty-title').textContent = 'Drops unavailable right now';
         document.querySelector('#empty-copy').textContent = 'Please try again shortly.';
-        render();
+        empty.classList.remove('hidden');
       }
-      if (manual) toast('Could not refresh right now. Try again shortly.');
-    } finally {
-      refreshButton?.classList.remove('loading');
     }
   }
 
-  document.querySelector('#refresh-directory')?.addEventListener('click', () => loadCreatorDirectory(true));
-  loadCreatorDirectory();
+  loadDirectory();
+  loadBillboard();
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) loadCreatorDirectory();
+    if (!document.hidden) {
+      loadDirectory();
+      loadBillboard();
+      if (state.tab === 'profile') loadAccountProfile();
+      try {
+        const savedScroll = sessionStorage.getItem('winfrey:scroll');
+        if (savedScroll !== null) {
+          window.scrollTo(0, Number(savedScroll) || 0);
+          sessionStorage.removeItem('winfrey:scroll');
+        }
+      } catch {}
+    }
   });
 })();

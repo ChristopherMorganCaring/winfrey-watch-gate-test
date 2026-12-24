@@ -3,82 +3,100 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#100c13" />
-    <meta name="description" content="Meet the creators behind WINFREY." />
-    <link rel="icon" href="./assets/winfrey-logo.jpg" />
-    <title>WINFREY — Meet Models</title>
+    <meta name="theme-color" content="#101216" />
+    <meta name="description" content="Discover creators and exclusive WINFREY drops." />
+    <title>WINFREY — Creator Drops</title>
     <link rel="stylesheet" href="./styles.css" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
-  <body class="pilot-mode">
+  <body>
     <div class="app-shell">
       <header class="topbar">
-        <a class="brand" href="#home" aria-label="Meet Models home">
-          <img class="brand-logo" src="./assets/winfrey-logo.jpg" alt="" /><span>WINFREY</span>
-        </a>
-        <label class="search-box" aria-label="Search models">
+        <a class="wordmark" href="#home" aria-label="WINFREY Explore">WINFREY<span>✦</span></a>
+        <label class="search-box" aria-label="Search creators and content">
           <span aria-hidden="true">⌕</span>
-          <input id="search" type="search" placeholder="Search creators" autocomplete="off" />
+          <input id="search" type="search" placeholder="Search creators, drops…" autocomplete="off" />
         </label>
-        <button class="refresh-button" id="refresh-directory" aria-label="Refresh creator profile" title="Refresh">↻</button>
-        <button class="avatar-button" id="profile-shortcut" aria-label="Open profile">☺</button>
+        <button class="icon-button profile-trigger" id="open-profile" aria-label="Open profile" title="Profile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"></circle><path d="M5.5 20c.6-3.5 2.8-5.3 6.5-5.3s5.9 1.8 6.5 5.3"></path></svg>
+        </button>
       </header>
 
       <main id="main-content">
-        <section class="hero" aria-labelledby="hero-title">
-          <div class="hero-copy">
-            <span class="eyebrow">WINFREY CREATOR DIRECTORY</span>
-            <h1 id="hero-title">Find your<br /><em>favorite</em> creators.</h1>
-            <p>Get closer to the people behind the content.</p>
-          </div>
-          <div class="hero-art" aria-hidden="true"><span>MM</span><i>✦</i></div>
-        </section>
+        <section class="billboard hidden" id="billboard" aria-label="WINFREY billboard"></section>
 
-        <nav class="filters" id="filters" aria-label="Filter creators">
-          <button class="chip active" data-filter="all">✦ All</button>
-          <button class="chip" data-filter="hot">🔥 Hot</button>
-          <button class="chip" data-filter="solo">🎥 Solo</button>
-          <button class="chip" data-filter="live">💃 Live</button>
-          <button class="chip" data-filter="vip">⭐ VIP</button>
-          <button class="chip" data-filter="explicit">🔞 Explicit</button>
-          <button class="chip" data-filter="verified">✓ Verified</button>
+        <nav class="filters" id="filters" aria-label="Filter drops">
+          <button class="chip active" data-filter="all">All drops</button>
+          <button class="chip" data-filter="video">Videos</button>
+          <button class="chip" data-filter="photo">Photo sets</button>
+          <button class="chip" data-filter="vip">VIP</button>
+          <button class="chip" data-filter="verified">Verified</button>
         </nav>
 
         <section class="section featured-section" id="featured-section">
-          <div class="section-heading"><div><span class="eyebrow">HAND-PICKED</span><h2>Featured</h2></div><span class="section-note">Meet the standouts</span></div>
+          <div class="section-heading">
+            <div><span class="eyebrow">SELECTED FOR YOU</span><h2>Featured drops</h2></div>
+            <span class="section-note">Creator picks</span>
+          </div>
           <div class="featured-row" id="featured-list"></div>
         </section>
 
-        <section class="section directory-section">
-          <div class="section-heading"><div><span class="eyebrow">GET TO KNOW THEM</span><h2 id="directory-title">Meet the model</h2></div><span class="result-count" id="result-count"></span></div>
-          <div class="creator-grid" id="creator-grid" aria-live="polite"></div>
+        <section class="section drop-section">
+          <div class="section-heading">
+            <div><span class="eyebrow" id="feed-eyebrow">EXPLORE WINFREY</span><h2 id="feed-title">Latest drops</h2></div>
+            <span class="result-count" id="result-count"></span>
+          </div>
+          <div class="drop-grid" id="drop-grid" aria-live="polite"></div>
           <div class="empty-state hidden" id="empty-state">
             <span class="empty-icon">✦</span>
-            <h3 id="empty-title">Your next favorite is on the way</h3>
-            <p id="empty-copy">New creator profiles will appear here as they’re published.</p>
+            <h3 id="empty-title">New drops are on the way</h3>
+            <p id="empty-copy">Creator previews will appear here as they’re published.</p>
           </div>
         </section>
       </main>
 
-      <section class="secondary-screen hidden" id="earn-screen" aria-labelledby="earn-title">
-        <span class="eyebrow">A LITTLE SOMETHING EXTRA</span>
-        <h1 id="earn-title">Earn as you<br /><em>explore.</em></h1>
-        <p>Invite friends and earn Diamonds. Your referral dashboard shows pending and verified invites.</p>
-        <div class="earn-card"><span>👥</span><div><strong>Invite friends</strong><small>Earn 20 Diamonds for each verified referral</small></div><button data-bot-action="affiliate">Open ↗</button></div>
-      </section>
-
       <section class="secondary-screen hidden" id="profile-screen" aria-labelledby="profile-title">
-        <span class="eyebrow">YOUR ACCOUNT</span>
-        <h1 id="profile-title">Welcome<span id="profile-name"></span>.</h1>
-        <p>Your account, Diamond balance, referral progress, and unlocked content are managed in the Telegram bot.</p>
-        <button class="primary-button" data-close-app>Return to the bot <span>↗</span></button>
+        <div class="profile-page-heading">
+          <span class="eyebrow">YOUR WINFREY ACCOUNT</span>
+          <h1 id="profile-title">Your profile</h1>
+        </div>
+        <div class="profile-loading" id="profile-loading">Loading your profile…</div>
+        <div class="profile-error hidden" id="profile-error"></div>
+        <div class="profile-content hidden" id="profile-content">
+          <section class="account-identity">
+            <div class="account-avatar" id="account-avatar"><span id="account-avatar-fallback">W</span><img id="account-avatar-image" alt="Your Telegram profile photo" class="hidden" /></div>
+            <div class="account-names">
+              <p id="account-first-name"></p>
+              <h2 id="account-leaderboard-name"></h2>
+              <span id="account-telegram-username"></span>
+            </div>
+          </section>
+          <section class="account-balance">
+            <span class="eyebrow">DIAMOND BALANCE</span>
+            <strong><span>💎</span> <span id="account-diamonds">0</span></strong>
+          </section>
+          <section class="tier-panel">
+            <div class="tier-panel-heading">
+              <div><span class="eyebrow">YOUR TIER</span><h2 id="account-current-tier">No tier yet</h2></div>
+              <span class="tier-spent" id="account-spent">0 Diamonds spent</span>
+            </div>
+            <div class="tier-progress-track"><span id="account-tier-progress"></span></div>
+            <p class="tier-next" id="account-next-tier"></p>
+            <div class="tier-grid" id="account-tier-grid"></div>
+          </section>
+          <section class="referral-card">
+            <span class="eyebrow">INVITE FRIENDS & EARN</span>
+            <h2>Your referral link</h2>
+            <p>Share your link so friends can join WINFREY.</p>
+            <div class="referral-link-row"><code id="account-referral-link"></code><button id="copy-referral-link" class="copy-referral-button">Copy</button></div>
+          </section>
+        </div>
       </section>
 
       <nav class="bottom-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-tab="home"><span>⌂</span>Home</button>
-        <button class="nav-item" data-tab="trending"><span>🔥</span>Trending</button>
-        <button class="nav-item" data-tab="earn"><span>🎁</span>Earn</button>
-        <button class="nav-item" data-tab="profile"><span>☺</span>Profile</button>
+        <button class="nav-item active" data-tab="explore"><span>⌂</span>Explore</button>
+        <button class="nav-item" data-tab="trending"><span>↗</span>Trending</button>
+        <button class="nav-item" data-tab="saved"><span>♡</span>Saved</button>
       </nav>
     </div>
 
@@ -86,6 +104,7 @@
       <button class="dialog-close" id="dialog-close" aria-label="Close creator profile">×</button>
       <div id="dialog-content"></div>
     </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js"></script>
   </body>
 </html>
