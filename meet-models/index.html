@@ -67,11 +67,28 @@
               <span id="account-telegram-username"></span>
             </div>
           </section>
-          <section class="account-balance">
+          <section class="account-balance" id="account-balance">
             <span class="eyebrow">DIAMOND BALANCE</span>
             <strong><span>💎</span> <span id="account-diamonds">0</span></strong>
           </section>
-          <section class="tier-panel">
+          <section class="creator-overview hidden" id="creator-overview" aria-label="Creator overview">
+            <section class="creator-earnings-panel">
+              <span class="eyebrow">TOTAL EARNED</span>
+              <strong class="creator-total-earned" id="creator-total-earned">$0.00</strong>
+              <div class="creator-earnings-split">
+                <div><span>Unpaid</span><strong id="creator-unpaid">$0.00</strong></div>
+                <div><span>Paid out</span><strong id="creator-paid-out">$0.00</strong></div>
+              </div>
+            </section>
+            <section class="creator-sales-panel">
+              <span class="eyebrow">COMPLETED SALES</span>
+              <div class="creator-sales-grid">
+                <div><strong id="creator-sales-total">0</strong><span>All time</span></div>
+                <div><strong id="creator-sales-week">0</strong><span>Last 7 days</span></div>
+              </div>
+            </section>
+          </section>
+          <section class="tier-panel" id="tier-panel">
             <div class="tier-panel-heading">
               <div><span class="eyebrow">YOUR TIER</span><h2 id="account-current-tier">No tier yet</h2></div>
               <span class="tier-spent" id="account-spent">0 Diamonds spent</span>
@@ -85,6 +102,10 @@
             <h2>Your referral link</h2>
             <p>Share your link so friends can join WINFREY.</p>
             <div class="referral-link-row"><code id="account-referral-link"></code><button id="copy-referral-link" class="copy-referral-button">Copy</button></div>
+            <div class="creator-referral-stats hidden" id="creator-referral-stats">
+              <div><span>Pending direct referrals</span><strong id="creator-pending-referrals">0</strong></div>
+              <div><span>Verified direct referrals</span><strong id="creator-verified-referrals">0</strong></div>
+            </div>
           </section>
         </div>
       </section>

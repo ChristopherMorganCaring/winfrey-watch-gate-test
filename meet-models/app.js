@@ -1,10 +1,14 @@
 (() => {
   const tg = window.Telegram?.WebApp;
-  const PROFILE_API_URL = 'https://winfrey-profile-proxy.christophermorgancaring3.workers.dev/api/profile';
+  const API_BASE = 'https://winfrey-profile-proxy.christophermorgancaring3.workers.dev';
+  const PROFILE_API_URL = `${API_BASE}/api/profile`;
   tg?.ready();
   tg?.expand();
 
-  const state = { creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved() };
+  const state = {
+    creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved(),
+    trendingOrder: [], trendingLoadedAt: 0, trendingRequest: null,
+  };
   const grid = document.querySelector('#drop-grid');
   const featured = document.querySelector('#featured-list');
   const empty = document.querySelector('#empty-state');
@@ -199,8 +203,9 @@
     let drops = state.drops;
     if (state.tab === 'saved') drops = drops.filter((drop) => state.saved.has(drop.content_code));
     if (state.tab === 'trending') {
-      drops = drops.filter((drop) => Number(drop.buyers_7d || 0) > 0)
-        .sort((a, b) => Number(b.buyers_7d || 0) - Number(a.buyers_7d || 0));
+      const order = new Map(state.trendingOrder.map((shareId, index) => [shareId, index]));
+      drops = drops.filter((drop) => order.has(drop.share_id))
+        .sort((a, b) => order.get(a.share_id) - order.get(b.share_id));
     }
     if (state.filter === 'video') drops = drops.filter((drop) => drop.preview_media_type === 'video');
     if (state.filter === 'photo') drops = drops.filter((drop) => drop.preview_media_type === 'photo');
@@ -212,6 +217,52 @@
       `${drop.title || ''} ${drop.description || ''} ${drop.creator.name || ''} ${(drop.creator.tags || []).join(' ')}`
         .toLowerCase().includes(query));
     return drops;
+  }
+
+  function getVisitorId() {
+    try {
+      const stored = localStorage.getItem('winfrey:visitor-id');
+      if (stored && /^[0-9a-f-]{30,40}$/i.test(stored)) return stored;
+      const value = window.crypto?.randomUUID?.();
+      if (!value) return '';
+      localStorage.setItem('winfrey:visitor-id', value);
+      return value;
+    } catch { return ''; }
+  }
+
+  function trackDropEvent(shareId, eventType = 'click') {
+    const visitorId = getVisitorId();
+    if (!/^[0-9a-f]{16}$/.test(String(shareId || '')) || !visitorId) return;
+    fetch(`${API_BASE}/api/drop-event`, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ share_id: shareId, visitor_id: visitorId, event_type: eventType }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+
+  async function loadTrending(force = false) {
+    if (!force && Date.now() - state.trendingLoadedAt < 60_000 && state.trendingLoadedAt) return;
+    if (state.trendingRequest) return state.trendingRequest;
+    state.trendingRequest = (async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/trending`, {
+          mode: 'cors', credentials: 'omit', cache: 'no-store',
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error('Trending is unavailable.');
+        state.trendingOrder = Array.isArray(payload.items) ? payload.items : [];
+        state.trendingLoadedAt = Date.now();
+      } catch {
+        state.trendingOrder = [];
+      } finally {
+        state.trendingRequest = null;
+        if (state.tab === 'trending') render();
+      }
+    })();
+    return state.trendingRequest;
   }
 
   function previewMarkup(drop, featuredCard = false) {
@@ -231,24 +282,22 @@
     const creator = drop.creator;
     const code = safe(drop.content_code || '');
     const saved = state.saved.has(drop.content_code);
-    const trending = Number(drop.buyers_7d || 0);
     return `<article class="drop-card${featuredCard ? ' featured-card' : ''}" data-content-code="${code}">
-      <div class="drop-media">
+      <div class="drop-media" data-track-share="${safe(drop.share_id || '')}">
         ${previewMarkup(drop, featuredCard)}
         ${featuredCard ? '<span class="drop-badge">✦ FEATURED</span>' : ''}
-        ${trending ? `<span class="trend-badge">↗ ${trending} buyer${trending === 1 ? '' : 's'} this week</span>` : ''}
-        <button class="save-button${saved ? ' is-saved' : ''}" data-save-code="${code}" aria-label="${saved ? 'Remove saved drop' : 'Save drop'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
+        <button class="save-button${saved ? ' is-saved' : ''}" data-save-code="${code}" data-track-share="${safe(drop.share_id || '')}" data-track-event="save" aria-label="${saved ? 'Remove saved drop' : 'Save drop'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
       </div>
       <div class="drop-body">
         <div class="drop-creator-row">
           ${creatorButton(creator)}
           <button class="share-button" data-share-creator="${safe(creator.id)}" aria-label="Copy creator link">↗</button>
         </div>
-        <h3 class="drop-title">${safe(drop.title || 'Private drop')}</h3>
+        <h3 class="drop-title" data-track-share="${safe(drop.share_id || '')}">${safe(drop.title || 'Private drop')}</h3>
         ${drop.description ? `<p class="drop-description">${safe(drop.description)}</p>` : ''}
         <div class="drop-actions">
-          <button class="buy-button" data-buy-code="${code}">${safe(priceLabel(drop))}<span>Unlock</span></button>
-          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${safe(drop.share_id || '')}" aria-label="Copy content link">Share</button>
+          <button class="buy-button" data-buy-code="${code}" data-track-share="${safe(drop.share_id || '')}">${safe(priceLabel(drop))}<span>Unlock</span></button>
+          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${safe(drop.share_id || '')}" data-track-share="${safe(drop.share_id || '')}" data-track-event="share" aria-label="Copy content link">Share</button>
         </div>
       </div>
     </article>`;
@@ -268,7 +317,7 @@
 
     const titles = {
       explore: ['EXPLORE WINFREY', 'Latest drops'],
-      trending: ['REAL BUYER ACTIVITY', 'Trending this week'],
+      trending: ['MOST EXPLORED', 'Trending this week'],
       saved: ['YOUR COLLECTION', 'Saved drops'],
     };
     const title = titles[state.tab] || titles.explore;
@@ -291,7 +340,7 @@
     grid.classList.toggle('hidden', noResults);
     if (state.tab === 'trending' && !hasSearch && state.filter === 'all' && !visible.length) {
       document.querySelector('#empty-title').textContent = 'Trending is warming up';
-      document.querySelector('#empty-copy').textContent = 'Drops will appear here after real buyers unlock them.';
+      document.querySelector('#empty-copy').textContent = 'Drops people are exploring will appear here.';
     } else if (state.tab === 'saved' && !visible.length) {
       document.querySelector('#empty-title').textContent = 'Your saved drops will be here';
       document.querySelector('#empty-copy').textContent = 'Tap the heart on a drop to keep it close.';
@@ -344,17 +393,46 @@
         }
       }
       if (lastError) throw lastError;
-      document.querySelector('#account-first-name').textContent = profile.first_name || 'WINFREY member';
-      document.querySelector('#account-leaderboard-name').textContent = profile.leaderboard_name || 'WINFREY member';
-      document.querySelector('#account-telegram-username').textContent = profile.telegram_username
-        ? `@${profile.telegram_username}` : 'Telegram username not set';
+      const isCreator = Boolean(profile.is_approved_creator && profile.creator_stats);
+      const creatorStats = profile.creator_stats || {};
+      document.querySelector('#account-first-name').textContent = isCreator
+        ? 'CREATOR ACCOUNT' : (profile.first_name || 'WINFREY member');
+      document.querySelector('#account-leaderboard-name').textContent = isCreator
+        ? (creatorStats.name || 'Creator') : (profile.leaderboard_name || 'WINFREY member');
+      document.querySelector('#account-telegram-username').textContent = isCreator
+        ? (creatorStats.username ? `@${creatorStats.username}` : 'WINFREY creator')
+        : (profile.telegram_username ? `@${profile.telegram_username}` : 'Telegram username not set');
+      document.querySelector('#account-balance').classList.toggle('hidden', isCreator);
+      document.querySelector('#tier-panel').classList.toggle('hidden', isCreator);
+      document.querySelector('#creator-overview').classList.toggle('hidden', !isCreator);
       document.querySelector('#account-diamonds').textContent = Number(profile.diamonds || 0).toLocaleString();
       document.querySelector('#account-spent').textContent = `${Number(profile.diamonds_spent || 0).toLocaleString()} Diamonds spent`;
       document.querySelector('#account-referral-link').textContent = profile.referral_link || '';
       document.querySelector('#copy-referral-link').dataset.link = profile.referral_link || '';
+      const referralCard = document.querySelector('.referral-card');
+      referralCard.querySelector('.eyebrow').textContent = isCreator
+        ? 'YOUR CREATOR LINK' : 'INVITE FRIENDS & EARN';
+      referralCard.querySelector('h2').textContent = isCreator
+        ? 'Your creator link' : 'Your referral link';
+      referralCard.querySelector('p').textContent = isCreator
+        ? 'Share this link to open your creator page and grow your community.'
+        : 'Share your link so friends can join WINFREY.';
+      document.querySelector('#creator-referral-stats').classList.toggle('hidden', !isCreator);
+      if (isCreator) {
+        const money = (amount) => Number(amount || 0).toLocaleString(undefined, {
+          style: 'currency', currency: 'USD', minimumFractionDigits: 2,
+        });
+        document.querySelector('#creator-total-earned').textContent = money(creatorStats.total_earned);
+        document.querySelector('#creator-unpaid').textContent = money(creatorStats.unpaid);
+        document.querySelector('#creator-paid-out').textContent = money(creatorStats.paid_out);
+        document.querySelector('#creator-sales-total').textContent = Number(creatorStats.completed_sales || 0).toLocaleString();
+        document.querySelector('#creator-sales-week').textContent = Number(creatorStats.sales_last_7d || 0).toLocaleString();
+        document.querySelector('#creator-pending-referrals').textContent = Number(creatorStats.pending_referrals || 0).toLocaleString();
+        document.querySelector('#creator-verified-referrals').textContent = Number(creatorStats.verified_referrals || 0).toLocaleString();
+      }
 
       const avatar = document.querySelector('#account-avatar-image');
-      const avatarUrl = assetUrl(profile.photo_url);
+      const avatarUrl = assetUrl(isCreator ? creatorStats.photo_url : profile.photo_url) || assetUrl(profile.photo_url);
       avatar.classList.toggle('hidden', !avatarUrl);
       document.querySelector('#account-avatar-fallback').classList.toggle('hidden', Boolean(avatarUrl));
       if (avatarUrl) avatar.src = avatarUrl;
@@ -436,7 +514,17 @@
         }
       }
     }, { threshold: [0, 0.55], root: root === dialog ? dialog : null });
-    videos.forEach((video) => previewObserver.observe(video));
+    videos.forEach((video) => {
+      previewObserver.observe(video);
+      video.addEventListener('timeupdate', () => {
+        if (video.dataset.trendWatchTracked || !Number.isFinite(video.duration) || video.duration <= 0) return;
+        if (video.currentTime >= video.duration * 0.5) {
+          video.dataset.trendWatchTracked = 'true';
+          const shareId = video.closest('[data-track-share]')?.dataset.trackShare;
+          if (shareId) trackDropEvent(shareId, 'watch');
+        }
+      });
+    });
   }
 
   function toast(message) {
@@ -482,6 +570,14 @@
     render();
   });
   document.body.addEventListener('click', (event) => {
+    const trackedAction = event.target.closest('[data-track-event]');
+    const trackedDrop = trackedAction || event.target.closest('[data-track-share]');
+    const isUnsave = trackedAction?.dataset.trackEvent === 'save'
+      && state.saved.has(trackedAction.dataset.saveCode);
+    if (trackedDrop && !isUnsave) {
+      trackDropEvent(trackedDrop.dataset.trackShare, trackedAction?.dataset.trackEvent || 'click');
+    }
+
     if (event.target.closest('#open-profile')) {
       state.tab = 'profile';
       render();
@@ -523,6 +619,7 @@
     const tab = event.target.closest('[data-tab]');
     if (tab) {
       state.tab = tab.dataset.tab;
+      if (state.tab === 'trending') loadTrending();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -565,6 +662,7 @@
           if (startItem) {
             const targetDrop = state.drops.find((drop) =>
               String(drop.creator.id) === String(creator.id) && String(drop.share_id) === startItem);
+            if (targetDrop) trackDropEvent(targetDrop.share_id, 'click');
             const card = [...dialog.querySelectorAll('[data-content-code]')]
               .find((element) => element.dataset.contentCode === targetDrop?.content_code);
             card?.scrollIntoView({ block: 'center' });

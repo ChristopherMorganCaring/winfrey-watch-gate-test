@@ -444,6 +444,22 @@ button { color: inherit; }
 .referral-link-row { display: flex; align-items: center; gap: 8px; padding: 7px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .16); }
 .referral-link-row code { min-width: 0; flex: 1; overflow: hidden; color: #d2c19a; font: 10px/1.4 "Segoe UI", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .copy-referral-button { padding: 8px 11px; border: 0; border-radius: 7px; background: var(--gold); color: #181714; font-size: 10px; font-weight: 750; cursor: pointer; }
+.creator-overview { display: grid; gap: 12px; }
+.creator-earnings-panel, .creator-sales-panel {
+  padding: 17px;
+  border: 1px solid rgba(232, 201, 135, .2);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 100% 0, rgba(232, 201, 135, .13), transparent 50%), linear-gradient(150deg, #1c1f25, #17191e);
+}
+.creator-total-earned { display: block; margin-top: 7px; color: var(--gold-soft); font-size: clamp(27px, 7vw, 38px); letter-spacing: -.5px; }
+.creator-earnings-split, .creator-sales-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+.creator-earnings-split > div, .creator-sales-grid > div { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .13); }
+.creator-earnings-split span, .creator-sales-grid span, .creator-referral-stats span { color: var(--muted); font-size: 9px; }
+.creator-earnings-split strong { font-size: 14px; }
+.creator-sales-grid strong { font: 600 22px Georgia, serif; }
+.creator-referral-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+.creator-referral-stats > div { display: grid; gap: 5px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .13); }
+.creator-referral-stats strong { color: var(--gold-soft); font-size: 16px; }
 .primary-button {
   display: flex;
   width: 100%;
