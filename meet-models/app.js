@@ -1,6 +1,6 @@
 (() => {
   const tg = window.Telegram?.WebApp;
-  const PROFILE_API_URL = 'https://winfreytest.onrender.com/api/profile';
+  const PROFILE_API_URL = 'https://winfrey-profile-proxy.christophermorgancaring3.workers.dev/api/profile';
   tg?.ready();
   tg?.expand();
 
@@ -314,19 +314,36 @@
     error.classList.add('hidden');
     if (!tg?.initData) {
       loading.classList.add('hidden');
-      error.textContent = 'Open WINFREY from the bot’s Menu button to see your account details.';
+      error.replaceChildren(document.createTextNode('Open WINFREY from the bot’s Menu button to see your account details.'));
       error.classList.remove('hidden');
       return;
     }
     try {
-      const response = await fetch(PROFILE_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ init_data: tg.initData }),
-        cache: 'no-store',
-      });
-      const profile = await response.json();
-      if (!response.ok) throw new Error(profile.error || 'Your profile is unavailable right now.');
+      let profile;
+      let lastError;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const response = await fetch(PROFILE_API_URL, {
+            method: 'POST',
+            mode: 'cors',
+            credentials: 'omit',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({ init_data: tg.initData }),
+            cache: 'no-store',
+          });
+          profile = await response.json();
+          if (!response.ok) throw new Error(profile.error || 'Your profile is unavailable right now.');
+          lastError = null;
+          break;
+        } catch (requestError) {
+          lastError = requestError;
+          // Retry transient WebView/network failures. A server response such as
+          // invalid or expired Telegram data should be shown immediately.
+          if (!(requestError instanceof TypeError) || attempt === 2) break;
+          await new Promise((resolve) => window.setTimeout(resolve, 800 * (attempt + 1)));
+        }
+      }
+      if (lastError) throw lastError;
       document.querySelector('#account-first-name').textContent = profile.first_name || 'WINFREY member';
       document.querySelector('#account-leaderboard-name').textContent = profile.leaderboard_name || 'WINFREY member';
       document.querySelector('#account-telegram-username').textContent = profile.telegram_username
@@ -366,7 +383,19 @@
       content.classList.remove('hidden');
     } catch (profileError) {
       loading.classList.add('hidden');
-      error.textContent = profileError.message || 'Your profile is unavailable right now.';
+      error.replaceChildren(document.createTextNode(
+        profileError instanceof TypeError
+          ? 'Couldn’t reach your profile. Check your connection and try again.'
+          : (profileError.message || 'Your profile is unavailable right now.')
+      ));
+      if (profileError instanceof TypeError) {
+        const retry = document.createElement('button');
+        retry.className = 'profile-retry-button';
+        retry.type = 'button';
+        retry.textContent = 'Try again';
+        retry.addEventListener('click', loadAccountProfile, { once: true });
+        error.append(' ', retry);
+      }
       error.classList.remove('hidden');
     }
   }
