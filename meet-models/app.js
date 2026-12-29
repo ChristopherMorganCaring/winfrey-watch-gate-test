@@ -417,7 +417,10 @@
       referralCard.querySelector('p').textContent = isCreator
         ? 'Share this link to open your creator page and grow your community.'
         : 'Share your link so friends can join WINFREY.';
-      document.querySelector('#creator-referral-stats').classList.toggle('hidden', !isCreator);
+      document.querySelector('#pending-referrals-count').textContent = Number(profile.pending_referrals || 0).toLocaleString();
+      document.querySelector('#verified-referrals-count').textContent = Number(profile.verified_referrals || 0).toLocaleString();
+      document.querySelector('#pending-referrals-label').textContent = isCreator ? 'Pending direct referrals' : 'Pending referrals';
+      document.querySelector('#verified-referrals-label').textContent = isCreator ? 'Verified direct referrals' : 'Verified referrals';
       if (isCreator) {
         const money = (amount) => Number(amount || 0).toLocaleString(undefined, {
           style: 'currency', currency: 'USD', minimumFractionDigits: 2,
@@ -427,8 +430,6 @@
         document.querySelector('#creator-paid-out').textContent = money(creatorStats.paid_out);
         document.querySelector('#creator-sales-total').textContent = Number(creatorStats.completed_sales || 0).toLocaleString();
         document.querySelector('#creator-sales-week').textContent = Number(creatorStats.sales_last_7d || 0).toLocaleString();
-        document.querySelector('#creator-pending-referrals').textContent = Number(creatorStats.pending_referrals || 0).toLocaleString();
-        document.querySelector('#creator-verified-referrals').textContent = Number(creatorStats.verified_referrals || 0).toLocaleString();
       }
 
       const avatar = document.querySelector('#account-avatar-image');
