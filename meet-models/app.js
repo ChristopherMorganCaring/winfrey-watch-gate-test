@@ -409,6 +409,9 @@
       document.querySelector('#account-spent').textContent = `${Number(profile.diamonds_spent || 0).toLocaleString()} Diamonds spent`;
       document.querySelector('#account-referral-link').textContent = profile.referral_link || '';
       document.querySelector('#copy-referral-link').dataset.link = profile.referral_link || '';
+      const welcomeSetupButton = document.querySelector('#creator-welcome-setup');
+      welcomeSetupButton.classList.toggle('hidden', !isCreator);
+      welcomeSetupButton.dataset.link = creatorStats.welcome_setup_link || '';
       const referralCard = document.querySelector('.referral-card');
       referralCard.querySelector('.eyebrow').textContent = isCreator
         ? 'YOUR CREATOR LINK' : 'INVITE FRIENDS & EARN';
@@ -594,6 +597,14 @@
           .catch(() => window.prompt('Copy your WINFREY referral link:', link));
         else window.prompt('Copy your WINFREY referral link:', link);
       }
+      return;
+    }
+    if (event.target.closest('#creator-welcome-setup')) {
+      const link = event.target.closest('#creator-welcome-setup').dataset.link;
+      if (!link) return;
+      const telegramWebApp = window.Telegram?.WebApp;
+      if (telegramWebApp?.openTelegramLink) telegramWebApp.openTelegramLink(link);
+      else window.location.href = link;
       return;
     }
     const share = event.target.closest('[data-share-creator]');
