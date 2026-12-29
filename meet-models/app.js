@@ -321,7 +321,7 @@
     try {
       const response = await fetch(PROFILE_API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({ init_data: tg.initData }),
         cache: 'no-store',
       });

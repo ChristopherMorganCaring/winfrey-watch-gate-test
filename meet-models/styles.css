@@ -405,8 +405,7 @@ button { color: inherit; }
 .nav-item.active span { text-shadow: 0 0 16px rgba(232, 201, 135, .35); }
 .secondary-screen { padding: 45px 2px; }
 .secondary-screen h1 { margin: 12px 0; }
-.profile-page-heading { margin: 8px 0 18px; }
-.profile-page-heading h1 { margin-bottom: 0; }
+#profile-screen { padding-top: 8px; }
 .profile-loading, .profile-error { padding: 25px 15px; border: 1px solid var(--line); border-radius: 14px; color: var(--muted); font-size: 12px; }
 .profile-error { border-color: rgba(236, 128, 128, .28); color: #f0b8b8; }
 .profile-content { display: grid; gap: 14px; padding-bottom: 12px; }
