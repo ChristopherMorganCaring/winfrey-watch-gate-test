@@ -8,6 +8,7 @@
   const state = {
     creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved(),
     trendingOrder: [], trendingLoadedAt: 0, trendingRequest: null,
+    tipPurchasedDiamonds: null, pendingTip: null,
   };
   const grid = document.querySelector('#drop-grid');
   const featured = document.querySelector('#featured-list');
@@ -297,6 +298,7 @@
         ${drop.description ? `<p class="drop-description">${safe(drop.description)}</p>` : ''}
         <div class="drop-actions">
           <button class="buy-button" data-buy-code="${code}" data-track-share="${safe(drop.share_id || '')}">${safe(priceLabel(drop))}<span>Unlock</span></button>
+          <button class="tip-button" data-tip-share="${safe(drop.share_id || '')}" data-tip-title="${safe(drop.title || 'this drop')}" data-tip-creator="${safe(creator.name || 'creator')}">Tip</button>
           <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${safe(drop.share_id || '')}" data-track-share="${safe(drop.share_id || '')}" data-track-event="share" aria-label="Copy content link">Share</button>
         </div>
       </div>
@@ -394,6 +396,7 @@
       }
       if (lastError) throw lastError;
       const isCreator = Boolean(profile.is_approved_creator && profile.creator_stats);
+      state.tipPurchasedDiamonds = Number(profile.purchased_diamonds || 0);
       const creatorStats = profile.creator_stats || {};
       document.querySelector('#account-first-name').textContent = isCreator
         ? 'CREATOR ACCOUNT' : (profile.first_name || 'WINFREY member');
@@ -479,6 +482,91 @@
         error.append(' ', retry);
       }
       error.classList.remove('hidden');
+    }
+  }
+
+  async function openTip(shareId, title, creatorName) {
+    if (!tg?.initData) {
+      toast('Open WINFREY inside Telegram to tip.');
+      return;
+    }
+    const dialogNode = document.querySelector('#tip-dialog');
+    dialogNode.dataset.shareId = shareId;
+    document.querySelector('#tip-title').textContent = `Tip ${creatorName}`;
+    document.querySelector('#tip-drop-name').textContent = title;
+    document.querySelector('#tip-status').textContent = '';
+    document.querySelector('#tip-custom-amount').value = '';
+    document.querySelectorAll('[data-tip-amount]').forEach((button) => { button.disabled = true; });
+    document.querySelector('#tip-eligible-balance').textContent = 'Checking purchased Diamonds…';
+    if (!dialogNode.open) dialogNode.showModal();
+
+    try {
+      const response = await fetch(PROFILE_API_URL, {
+        method: 'POST', mode: 'cors', credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ init_data: tg.initData }), cache: 'no-store',
+      });
+      const profile = await response.json();
+      if (!response.ok) throw new Error(profile.error || 'Could not check your tip balance.');
+      state.tipPurchasedDiamonds = Number(profile.purchased_diamonds || 0);
+      document.querySelector('#tip-eligible-balance').textContent =
+        `${state.tipPurchasedDiamonds.toLocaleString()} purchased Diamonds available to tip`;
+      document.querySelectorAll('[data-tip-amount]').forEach((button) => {
+        button.disabled = state.tipPurchasedDiamonds < Number(button.dataset.tipAmount);
+      });
+    } catch (error) {
+      document.querySelector('#tip-eligible-balance').textContent =
+        error.message || 'Could not check your tip balance. Try again.';
+    }
+  }
+
+  async function sendTip(amount) {
+    const dialogNode = document.querySelector('#tip-dialog');
+    const shareId = dialogNode.dataset.shareId || '';
+    const diamonds = Math.floor(Number(amount));
+    const status = document.querySelector('#tip-status');
+    if (!Number.isFinite(diamonds) || diamonds < 1 || diamonds > 100000) {
+      status.textContent = 'Enter a whole number from 1 to 100,000.';
+      return;
+    }
+    if (!tg?.initData || !/^[0-9a-f]{16}$/.test(shareId)) {
+      status.textContent = 'Reopen WINFREY from Telegram and try again.';
+      return;
+    }
+    if (!state.pendingTip || state.pendingTip.shareId !== shareId || state.pendingTip.diamonds !== diamonds) {
+      state.pendingTip = { shareId, diamonds, requestId: window.crypto?.randomUUID?.() };
+    }
+    if (!state.pendingTip.requestId) {
+      status.textContent = 'Secure tipping is unavailable in this browser. Reopen WINFREY and try again.';
+      return;
+    }
+
+    document.querySelectorAll('[data-tip-amount], #tip-send-custom').forEach((button) => { button.disabled = true; });
+    status.textContent = 'Sending tip…';
+    try {
+      const response = await fetch(`${API_BASE}/api/tip`, {
+        method: 'POST', mode: 'cors', credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({
+          init_data: tg.initData, share_id: shareId, diamonds,
+          request_id: state.pendingTip.requestId,
+        }),
+        cache: 'no-store',
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'The tip could not be sent. Please try again.');
+      state.tipPurchasedDiamonds = Number(payload.purchased_diamonds || 0);
+      state.pendingTip = null;
+      status.textContent = 'Tip sent. Thanks for supporting this creator.';
+      toast('Tip sent.');
+      window.setTimeout(() => { if (dialogNode.open) dialogNode.close(); }, 900);
+    } catch (error) {
+      status.textContent = error.message || 'The tip could not be sent. Please try again.';
+      document.querySelectorAll('[data-tip-amount]').forEach((button) => {
+        button.disabled = state.tipPurchasedDiamonds !== null
+          && state.tipPurchasedDiamonds < Number(button.dataset.tipAmount);
+      });
+      document.querySelector('#tip-send-custom').disabled = false;
     }
   }
 
@@ -620,6 +708,24 @@
     const buy = event.target.closest('[data-buy-code]');
     if (buy) {
       openPurchase(buy.dataset.buyCode);
+      return;
+    }
+    const tip = event.target.closest('[data-tip-share]');
+    if (tip) {
+      openTip(tip.dataset.tipShare, tip.dataset.tipTitle, tip.dataset.tipCreator);
+      return;
+    }
+    const presetTip = event.target.closest('[data-tip-amount]');
+    if (presetTip) {
+      sendTip(presetTip.dataset.tipAmount);
+      return;
+    }
+    if (event.target.closest('#tip-send-custom')) {
+      sendTip(document.querySelector('#tip-custom-amount').value);
+      return;
+    }
+    if (event.target.closest('[data-close-tip]')) {
+      document.querySelector('#tip-dialog').close();
       return;
     }
     const profile = event.target.closest('[data-profile-id]');

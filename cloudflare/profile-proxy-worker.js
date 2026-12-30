@@ -1,5 +1,5 @@
 const RENDER_ORIGIN = 'https://winfreytest.onrender.com';
-const API_PATHS = new Set(['/api/profile', '/api/drop-event', '/api/trending']);
+const API_PATHS = new Set(['/api/profile', '/api/drop-event', '/api/trending', '/api/tip']);
 
 function jsonResponse(payload, status) {
   return new Response(JSON.stringify(payload), {

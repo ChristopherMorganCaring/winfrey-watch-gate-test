@@ -124,6 +124,24 @@
       <button class="dialog-close" id="dialog-close" aria-label="Close creator profile">×</button>
       <div id="dialog-content"></div>
     </dialog>
+    <dialog id="tip-dialog" class="tip-dialog" aria-labelledby="tip-title">
+      <button class="dialog-close" data-close-tip aria-label="Close tip dialog">×</button>
+      <span class="eyebrow">SUPPORT A CREATOR</span>
+      <h2 id="tip-title">Tip creator</h2>
+      <p class="tip-drop-name" id="tip-drop-name"></p>
+      <p class="tip-policy">Tips use purchased Diamonds only. Referral Diamonds can still unlock content, but can’t be tipped.</p>
+      <p class="tip-eligible-balance" id="tip-eligible-balance">Checking purchased Diamonds…</p>
+      <div class="tip-presets" aria-label="Quick tip amounts">
+        <button type="button" data-tip-amount="10">💎 10</button>
+        <button type="button" data-tip-amount="25">💎 25</button>
+        <button type="button" data-tip-amount="100">💎 100</button>
+      </div>
+      <div class="tip-custom-row">
+        <input id="tip-custom-amount" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="Custom amount" aria-label="Custom tip amount in purchased Diamonds" />
+        <button id="tip-send-custom" type="button">Send tip</button>
+      </div>
+      <p class="tip-status" id="tip-status" role="status" aria-live="polite"></p>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js"></script>
   </body>

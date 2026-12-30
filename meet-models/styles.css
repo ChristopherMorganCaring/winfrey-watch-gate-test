@@ -359,6 +359,44 @@ button { color: inherit; }
   border-radius: 8px;
   font-size: 9px;
 }
+.tip-button {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(232, 201, 135, .24);
+  border-radius: 8px;
+  background: rgba(232, 201, 135, .08);
+  color: var(--gold-soft);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.tip-button:hover { background: rgba(232, 201, 135, .16); }
+.tip-dialog {
+  position: fixed;
+  inset: auto 12px 20px;
+  width: min(420px, calc(100vw - 24px));
+  margin: auto;
+  padding: 23px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #191a1e;
+  color: var(--text);
+  box-shadow: 0 22px 80px rgba(0, 0, 0, .55);
+}
+.tip-dialog::backdrop { background: rgba(0, 0, 0, .65); backdrop-filter: blur(3px); }
+.tip-dialog h2 { margin: 6px 35px 2px 0; font: 600 22px Georgia, "Times New Roman", serif; }
+.tip-drop-name { margin: 0 0 11px; color: #c2c0bd; font-size: 11px; }
+.tip-policy, .tip-eligible-balance, .tip-status { margin: 9px 0; color: #b7b8bf; font-size: 11px; line-height: 1.45; }
+.tip-eligible-balance { color: var(--gold-soft); }
+.tip-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
+.tip-presets button, .tip-custom-row button { min-height: 39px; border: 1px solid var(--line); border-radius: 9px; background: rgba(232, 201, 135, .1); color: var(--gold-soft); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.tip-presets button:disabled, .tip-custom-row button:disabled { opacity: .45; cursor: wait; }
+.tip-custom-row { display: flex; gap: 8px; margin-top: 9px; }
+.tip-custom-row input { min-width: 0; flex: 1; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #111216; color: var(--text); font: inherit; font-size: 12px; }
+.tip-custom-row button { padding: 0 13px; background: var(--green); border-color: transparent; color: white; }
+.tip-status { min-height: 16px; margin-bottom: 0; }
 
 .empty-state {
   display: grid;
