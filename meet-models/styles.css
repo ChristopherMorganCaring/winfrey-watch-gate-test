@@ -283,6 +283,14 @@ button { color: inherit; }
   font-size: 9px;
   pointer-events: none;
 }
+.bundle-slide-duration {
+  top: 12px;
+  right: auto;
+  bottom: auto;
+  left: 12px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
 .bundle-dialog {
   width: min(760px, calc(100vw - 24px));
   max-width: none;
@@ -325,7 +333,7 @@ button { color: inherit; }
 .bundle-modal-track::-webkit-scrollbar { display: none; }
 .bundle-modal-track .bundle-preview-slide { flex-basis: 100%; }
 .bundle-modal-track .bundle-slide-image { filter: blur(3px); transform: scale(1.02); }
-.bundle-modal-track .media-duration { right: 14px; bottom: 14px; padding: 6px 9px; font-size: 14px; }
+.bundle-modal-track .bundle-slide-duration { top: 14px; right: auto; bottom: auto; left: 14px; padding: 7px 10px; font-size: 14px; }
 .bundle-modal-count {
   position: absolute;
   z-index: 3;

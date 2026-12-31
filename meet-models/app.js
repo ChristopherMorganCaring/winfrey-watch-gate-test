@@ -275,7 +275,7 @@
           ? `<img class="drop-preview bundle-slide-image" src="${safe(url)}" alt="Blurred bundle item ${index + 1}" loading="lazy" draggable="false" />`
           : '<div class="media-placeholder bundle-slide-image" aria-label="Preview unavailable"><span>✦</span></div>';
         const duration = item.media_type === 'video' && Number(item.duration_seconds) > 0
-          ? `<span class="media-duration">${formatDuration(item.duration_seconds)}</span>` : '';
+          ? `<span class="media-duration bundle-slide-duration">▶ ${formatDuration(item.duration_seconds)}</span>` : '';
         return `<div class="bundle-preview-slide">${image}${duration}</div>`;
       }).join('');
       return `<div class="bundle-preview-carousel" aria-label="Swipe to preview bundle items">${slides}</div><span class="bundle-preview-count" data-bundle-position>1/${drop.bundle_previews.length}</span>`;
@@ -367,7 +367,7 @@
       ? `<img class="drop-preview bundle-slide-image${expanded ? ' bundle-expanded-image' : ''}" src="${safe(url)}" alt="Blurred bundle item ${index + 1}" loading="lazy" draggable="false" />`
       : '<div class="media-placeholder bundle-slide-image" aria-label="Preview unavailable"><span>✦</span></div>';
     const duration = item.media_type === 'video' && Number(item.duration_seconds) > 0
-      ? `<span class="media-duration">${formatDuration(item.duration_seconds)}</span>` : '';
+      ? `<span class="media-duration bundle-slide-duration">▶ ${formatDuration(item.duration_seconds)}</span>` : '';
     return `<div class="bundle-preview-slide">${image}${duration}</div>`;
   }
 
