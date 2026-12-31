@@ -69,11 +69,12 @@
             </div>
           </section>
           <section class="account-balance" id="account-balance">
-            <span class="eyebrow">DIAMOND BALANCE</span>
+            <div class="account-balance-heading"><span class="eyebrow">DIAMOND BALANCE</span><button class="tx-history-trigger" type="button" data-open-transactions>Transactions · 7 days</button></div>
             <strong><span>💎</span> <span id="account-diamonds">0</span></strong>
           </section>
           <section class="creator-overview hidden" id="creator-overview" aria-label="Creator overview">
             <section class="creator-earnings-panel">
+              <div class="creator-transactions-row"><span class="eyebrow">CREATOR ACTIVITY</span><button class="tx-history-trigger" type="button" data-open-transactions>Transactions · 7 days</button></div>
               <div class="creator-earned-row">
                 <div><span class="eyebrow">TOTAL EARNED</span><strong class="creator-total-earned" id="creator-total-earned">$0.00</strong></div>
                 <div class="creator-tip-total"><span>Diamonds tipped</span><strong id="creator-tip-total">💎 0</strong></div>
@@ -151,6 +152,18 @@
         </div>
       </div>
       <p class="tip-status" id="tip-status" role="status" aria-live="polite"></p>
+    </dialog>
+    <dialog id="transaction-dialog" class="profile-dialog transaction-dialog" aria-labelledby="transaction-title">
+      <button class="dialog-close" type="button" data-close-transactions aria-label="Close transaction history">×</button>
+      <div class="transaction-dialog-body">
+        <span class="eyebrow">ACCOUNT ACTIVITY</span>
+        <h2 id="transaction-title">Transactions</h2>
+        <p class="transaction-intro">Your latest activity from the past 7 days.</p>
+        <div id="transaction-history-loading" class="transaction-history-message">Loading transactions…</div>
+        <div id="transaction-history-error" class="transaction-history-message hidden" role="alert"></div>
+        <div id="transaction-history-empty" class="transaction-history-message hidden">No transactions in the past 7 days.</div>
+        <div id="transaction-history-list" class="transaction-history-list"></div>
+      </div>
     </dialog>
     <dialog id="bundle-dialog" class="bundle-dialog" aria-labelledby="bundle-modal-title">
       <div class="bundle-dialog-shell">

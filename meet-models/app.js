@@ -614,6 +614,71 @@
     }
   }
 
+  async function loadTransactionHistory() {
+    const loading = document.querySelector('#transaction-history-loading');
+    const error = document.querySelector('#transaction-history-error');
+    const empty = document.querySelector('#transaction-history-empty');
+    const list = document.querySelector('#transaction-history-list');
+    loading.classList.remove('hidden');
+    error.classList.add('hidden');
+    empty.classList.add('hidden');
+    list.replaceChildren();
+    if (!tg?.initData) {
+      loading.classList.add('hidden');
+      error.textContent = 'Open WINFREY from Telegram to verify your account.';
+      error.classList.remove('hidden');
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/api/transactions`, {
+        method: 'POST', mode: 'cors', credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ init_data: tg.initData }), cache: 'no-store',
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'Transaction history is unavailable.');
+      loading.classList.add('hidden');
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (!items.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      const isCreator = Boolean(document.querySelector('#creator-overview')?.classList.contains('hidden') === false);
+      const money = (value) => Number(value || 0).toLocaleString(undefined, {
+        style: 'currency', currency: 'USD', minimumFractionDigits: 2,
+      });
+      const timeLabel = (value) => {
+        const raw = String(value || '');
+        const date = new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`);
+        if (Number.isNaN(date.getTime())) return raw;
+        return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+      };
+      list.innerHTML = items.map((item) => {
+        const title = safe(item.title || 'WINFREY transaction');
+        const diamonds = Number(item.diamonds || 0);
+        let description;
+        if (isCreator) {
+          description = item.kind === 'tip_received'
+            ? `${safe(item.counterparty || 'WINFREY member')} tipped you 💎 ${diamonds.toLocaleString()} · ${money(item.amount_usd)}`
+            : `${safe(item.counterparty || 'WINFREY member')} unlocked “${title}” · ${money(item.amount_usd)}`;
+        } else if (item.kind === 'content_unlock') {
+          description = `Unlocked “${title}” · −💎 ${diamonds.toLocaleString()}`;
+        } else if (item.kind === 'tip_sent') {
+          description = `Tipped ${safe(item.counterparty || 'creator')} · −💎 ${diamonds.toLocaleString()}`;
+        } else if (item.kind === 'diamond_purchase') {
+          description = `Added 💎 ${diamonds.toLocaleString()} · ${money(item.amount_usd)}`;
+        } else {
+          description = `${title} · ${money(item.amount_usd)}`;
+        }
+        return `<article class="transaction-history-item"><p class="transaction-history-description">${description}</p><div class="transaction-history-meta"><span class="transaction-history-id">${safe(item.txid)}</span><time class="transaction-history-time">${safe(timeLabel(item.created_at))}</time></div></article>`;
+      }).join('');
+    } catch (historyError) {
+      loading.classList.add('hidden');
+      error.textContent = historyError.message || 'Transaction history is unavailable.';
+      error.classList.remove('hidden');
+    }
+  }
+
   async function openTip(shareId, title, creatorName) {
     if (!tg?.initData) {
       toast('Open WINFREY inside Telegram to tip.');
@@ -825,6 +890,16 @@
     render();
   });
   document.body.addEventListener('click', (event) => {
+    if (event.target.closest('[data-open-transactions]')) {
+      const transactionDialog = document.querySelector('#transaction-dialog');
+      if (!transactionDialog.open) transactionDialog.showModal();
+      loadTransactionHistory();
+      return;
+    }
+    if (event.target.closest('[data-close-transactions]')) {
+      document.querySelector('#transaction-dialog').close();
+      return;
+    }
     const trackedAction = event.target.closest('[data-track-event]');
     const trackedDrop = trackedAction || event.target.closest('[data-track-share]');
     const isUnsave = trackedAction?.dataset.trackEvent === 'save'
@@ -938,6 +1013,9 @@
   }, true);
 
   document.querySelector('#dialog-close').addEventListener('click', () => dialog.close());
+  document.querySelector('#transaction-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   document.querySelector('[data-close-bundle]').addEventListener('click', () => {
     document.querySelector('#bundle-dialog').close();
