@@ -208,8 +208,9 @@
       drops = drops.filter((drop) => order.has(drop.share_id))
         .sort((a, b) => order.get(a.share_id) - order.get(b.share_id));
     }
-    if (state.filter === 'video') drops = drops.filter((drop) => drop.preview_media_type === 'video');
-    if (state.filter === 'photo') drops = drops.filter((drop) => drop.preview_media_type === 'photo');
+    if (state.filter === 'bundle') drops = drops.filter((drop) => drop.content_type === 'bundle');
+    if (state.filter === 'video') drops = drops.filter((drop) => drop.content_type !== 'bundle' && drop.preview_media_type === 'video');
+    if (state.filter === 'photo') drops = drops.filter((drop) => drop.content_type !== 'bundle' && drop.preview_media_type === 'photo');
     if (state.filter === 'vip') drops = drops.filter((drop) =>
       (drop.creator.tags || []).some((tag) => String(tag).toLowerCase().includes('vip')));
     if (state.filter === 'verified') drops = drops.filter((drop) => drop.creator.verified);
@@ -313,6 +314,7 @@
       <div class="drop-media" data-track-share="${safe(drop.share_id || '')}">
         ${previewMarkup(drop, featuredCard)}
         ${featuredCard ? '<span class="drop-badge">✦ FEATURED</span>' : ''}
+        ${drop.content_type === 'bundle' ? `<span class="bundle-badge">📦 BUNDLE · ${Number(drop.bundle_count || 0)} ITEMS</span>` : ''}
         <button class="save-button${saved ? ' is-saved' : ''}" data-save-code="${code}" data-track-share="${safe(drop.share_id || '')}" data-track-event="save" aria-label="${saved ? 'Remove saved drop' : 'Save drop'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
       </div>
       <div class="drop-body">
@@ -321,6 +323,7 @@
           <button class="share-button" data-share-creator="${safe(creator.id)}" aria-label="Copy creator link">↗</button>
         </div>
         <h3 class="drop-title" data-track-share="${safe(drop.share_id || '')}">${safe(drop.title || 'Private drop')}</h3>
+        ${drop.content_type === 'bundle' ? `<p class="bundle-description">Includes ${Number(drop.bundle_count || 0)} photos/videos</p>` : ''}
         ${drop.description ? `<p class="drop-description">${safe(drop.description)}</p>` : ''}
         <div class="drop-actions">
           <button class="buy-button" data-buy-code="${code}" data-track-share="${safe(drop.share_id || '')}">${safe(priceLabel(drop))}<span>Unlock</span></button>
@@ -372,6 +375,9 @@
     } else if (state.tab === 'saved' && !visible.length) {
       document.querySelector('#empty-title').textContent = 'Your saved drops will be here';
       document.querySelector('#empty-copy').textContent = 'Tap the heart on a drop to keep it close.';
+    } else if (state.filter === 'bundle' && !visible.length) {
+      document.querySelector('#empty-title').textContent = 'No bundles available yet';
+      document.querySelector('#empty-copy').textContent = 'Creator bundles will appear here when they’re published.';
     } else if (hasSearch || state.filter !== 'all') {
       document.querySelector('#empty-title').textContent = 'No matching drops';
       document.querySelector('#empty-copy').textContent = 'Try another search or filter.';
