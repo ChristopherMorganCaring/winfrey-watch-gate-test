@@ -152,6 +152,18 @@
       </div>
       <p class="tip-status" id="tip-status" role="status" aria-live="polite"></p>
     </dialog>
+    <dialog id="bundle-dialog" class="bundle-dialog" aria-labelledby="bundle-modal-title">
+      <div class="bundle-dialog-shell">
+        <button class="dialog-close" data-close-bundle aria-label="Close bundle preview">×</button>
+        <span class="eyebrow">BUNDLE PREVIEW</span>
+        <h2 id="bundle-modal-title">Bundle</h2>
+        <div class="bundle-modal-viewer">
+          <div class="bundle-modal-track" id="bundle-modal-track" aria-label="Swipe through bundle previews"></div>
+          <span class="bundle-modal-count" id="bundle-modal-count">1/1</span>
+        </div>
+        <p class="bundle-modal-hint">Swipe to view each item</p>
+      </div>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./app.js"></script>
   </body>

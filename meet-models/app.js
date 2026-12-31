@@ -278,7 +278,7 @@
           ? `<span class="media-duration">${formatDuration(item.duration_seconds)}</span>` : '';
         return `<div class="bundle-preview-slide">${image}${duration}</div>`;
       }).join('');
-      return `<div class="bundle-preview-carousel" aria-label="Swipe to preview bundle items">${slides}</div><span class="bundle-preview-count">Swipe · ${drop.bundle_previews.length}</span>`;
+      return `<div class="bundle-preview-carousel" aria-label="Swipe to preview bundle items">${slides}</div><span class="bundle-preview-count" data-bundle-position>1/${drop.bundle_previews.length}</span>`;
     }
     const url = assetUrl(drop.preview_url);
     if (!url) return '<div class="media-placeholder" aria-label="Preview unavailable"><span>✦</span></div>';
@@ -333,7 +333,7 @@
     const code = safe(drop.content_code || '');
     const saved = state.saved.has(drop.content_code);
     return `<article class="drop-card${featuredCard ? ' featured-card' : ''}" data-content-code="${code}">
-      <div class="drop-media" data-track-share="${safe(drop.share_id || '')}">
+      <div class="drop-media${drop.content_type === 'bundle' ? ' is-expandable-bundle' : ''}" data-track-share="${safe(drop.share_id || '')}" ${drop.content_type === 'bundle' ? `data-open-bundle="${code}"` : ''}>
         ${previewMarkup(drop, featuredCard)}
         ${featuredCard ? '<span class="drop-badge">✦ FEATURED</span>' : ''}
         ${drop.content_type === 'bundle' ? `<span class="bundle-badge">📦 BUNDLE · ${Number(drop.bundle_count || 0)} ITEMS</span>` : ''}
@@ -359,6 +359,33 @@
 
   function featuredDrops() {
     return state.drops.filter((drop) => drop.creator.featured);
+  }
+
+  function bundleSlideMarkup(item, index, expanded = false) {
+    const url = assetUrl(item.preview_url);
+    const image = url
+      ? `<img class="drop-preview bundle-slide-image${expanded ? ' bundle-expanded-image' : ''}" src="${safe(url)}" alt="Blurred bundle item ${index + 1}" loading="lazy" draggable="false" />`
+      : '<div class="media-placeholder bundle-slide-image" aria-label="Preview unavailable"><span>✦</span></div>';
+    const duration = item.media_type === 'video' && Number(item.duration_seconds) > 0
+      ? `<span class="media-duration">${formatDuration(item.duration_seconds)}</span>` : '';
+    return `<div class="bundle-preview-slide">${image}${duration}</div>`;
+  }
+
+  function openBundlePreview(drop) {
+    const dialog = document.querySelector('#bundle-dialog');
+    const slides = Array.isArray(drop.bundle_previews) ? drop.bundle_previews : [];
+    if (!slides.length) return;
+    const track = document.querySelector('#bundle-modal-track');
+    track.innerHTML = slides.map((item, index) => bundleSlideMarkup(item, index, true)).join('');
+    document.querySelector('#bundle-modal-title').textContent = drop.title || 'Bundle';
+    const counter = document.querySelector('#bundle-modal-count');
+    counter.textContent = `1/${slides.length}`;
+    track.scrollLeft = 0;
+    track.onscroll = () => {
+      const index = Math.min(slides.length, Math.round(track.scrollLeft / Math.max(1, track.clientWidth)) + 1);
+      counter.textContent = `${index}/${slides.length}`;
+    };
+    dialog.showModal();
   }
 
   function render() {
@@ -794,6 +821,12 @@
       toggleSaved(save.dataset.saveCode);
       return;
     }
+    const openBundle = event.target.closest('[data-open-bundle]');
+    if (openBundle && !event.target.closest('.save-button')) {
+      const drop = state.drops.find((item) => item.content_code === openBundle.dataset.openBundle);
+      if (drop) openBundlePreview(drop);
+      return;
+    }
     const buy = event.target.closest('[data-buy-code]');
     if (buy) {
       openPurchase(buy.dataset.buyCode);
@@ -847,9 +880,23 @@
       return;
     }
   });
+  document.body.addEventListener('scroll', (event) => {
+    const carousel = event.target.closest?.('.bundle-preview-carousel');
+    if (!carousel) return;
+    const count = carousel.querySelectorAll('.bundle-preview-slide').length;
+    const position = Math.min(count, Math.round(carousel.scrollLeft / Math.max(1, carousel.clientWidth)) + 1);
+    const label = carousel.parentElement.querySelector('[data-bundle-position]');
+    if (label) label.textContent = `${position}/${count}`;
+  }, true);
 
   document.querySelector('#dialog-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  document.querySelector('[data-close-bundle]').addEventListener('click', () => {
+    document.querySelector('#bundle-dialog').close();
+  });
+  document.querySelector('#bundle-dialog').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
   dialog.addEventListener('close', () => {
     previewObserver?.disconnect();
     previewObserver = null;
