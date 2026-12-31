@@ -268,12 +268,34 @@
   }
 
   function previewMarkup(drop, featuredCard = false) {
+    if (drop.content_type === 'bundle' && Array.isArray(drop.bundle_previews) && drop.bundle_previews.length) {
+      const slides = drop.bundle_previews.map((item, index) => {
+        const url = assetUrl(item.preview_url);
+        const image = url
+          ? `<img class="drop-preview bundle-slide-image" src="${safe(url)}" alt="Blurred bundle item ${index + 1}" loading="lazy" draggable="false" />`
+          : '<div class="media-placeholder bundle-slide-image" aria-label="Preview unavailable"><span>✦</span></div>';
+        const duration = item.media_type === 'video' && Number(item.duration_seconds) > 0
+          ? `<span class="media-duration">${formatDuration(item.duration_seconds)}</span>` : '';
+        return `<div class="bundle-preview-slide">${image}${duration}</div>`;
+      }).join('');
+      return `<div class="bundle-preview-carousel" aria-label="Swipe to preview bundle items">${slides}</div><span class="bundle-preview-count">Swipe · ${drop.bundle_previews.length}</span>`;
+    }
     const url = assetUrl(drop.preview_url);
     if (!url) return '<div class="media-placeholder" aria-label="Preview unavailable"><span>✦</span></div>';
     if (drop.preview_media_type === 'video') {
       return `<video class="drop-preview" src="${safe(url)}" muted playsinline loop autoplay preload="metadata" aria-label="Video preview for ${safe(drop.title || 'creator drop')}"></video>`;
     }
     return `<img class="drop-preview" src="${safe(url)}" alt="Preview for ${safe(drop.title || 'creator drop')}" loading="lazy" />`;
+  }
+
+  function formatDuration(value) {
+    const seconds = Math.max(0, Math.floor(Number(value) || 0));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    return hours
+      ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+      : `${minutes}:${String(remainder).padStart(2, '0')}`;
   }
 
   function creatorButton(creator, extraClass = '') {
@@ -315,6 +337,7 @@
         ${previewMarkup(drop, featuredCard)}
         ${featuredCard ? '<span class="drop-badge">✦ FEATURED</span>' : ''}
         ${drop.content_type === 'bundle' ? `<span class="bundle-badge">📦 BUNDLE · ${Number(drop.bundle_count || 0)} ITEMS</span>` : ''}
+        ${drop.content_type !== 'bundle' && drop.media_type === 'video' && Number(drop.duration_seconds) > 0 ? `<span class="media-duration">${formatDuration(drop.duration_seconds)}</span>` : ''}
         <button class="save-button${saved ? ' is-saved' : ''}" data-save-code="${code}" data-track-share="${safe(drop.share_id || '')}" data-track-event="save" aria-label="${saved ? 'Remove saved drop' : 'Save drop'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
       </div>
       <div class="drop-body">
