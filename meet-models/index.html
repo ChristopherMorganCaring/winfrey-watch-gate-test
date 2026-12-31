@@ -140,7 +140,14 @@
       </div>
       <div class="tip-custom-row">
         <input id="tip-custom-amount" type="number" min="10" max="100000" step="1" inputmode="numeric" placeholder="Minimum 10" aria-label="Custom tip amount in purchased Diamonds" />
-        <button id="tip-send-custom" type="button">Send tip</button>
+        <button id="tip-send-custom" type="button">Review tip</button>
+      </div>
+      <div class="tip-confirmation hidden" id="tip-confirmation" aria-live="polite">
+        <p id="tip-confirm-message"></p>
+        <div class="tip-confirm-actions">
+          <button type="button" data-tip-cancel>Cancel</button>
+          <button type="button" id="tip-confirm-send">Confirm tip</button>
+        </div>
       </div>
       <p class="tip-status" id="tip-status" role="status" aria-live="polite"></p>
     </dialog>

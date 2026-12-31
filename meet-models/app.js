@@ -8,7 +8,7 @@
   const state = {
     creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved(),
     trendingOrder: [], trendingLoadedAt: 0, trendingRequest: null,
-    tipPurchasedDiamonds: null, pendingTip: null, tipTotals: Object.create(null),
+    tipPurchasedDiamonds: null, pendingTip: null, tipConfirmation: null, tipTotals: Object.create(null),
   };
   const grid = document.querySelector('#drop-grid');
   const featured = document.querySelector('#featured-list');
@@ -522,7 +522,11 @@
     document.querySelector('#tip-title').textContent = `Tip ${creatorName}`;
     document.querySelector('#tip-drop-name').textContent = title;
     document.querySelector('#tip-status').textContent = '';
+    state.tipConfirmation = null;
+    document.querySelector('#tip-confirmation').classList.add('hidden');
+    document.querySelector('#tip-confirm-send').disabled = false;
     document.querySelector('#tip-custom-amount').value = '';
+    document.querySelector('#tip-send-custom').disabled = true;
     document.querySelectorAll('[data-tip-amount]').forEach((button) => { button.disabled = true; });
     document.querySelector('#tip-eligible-balance').textContent = 'Checking purchased Diamonds…';
     if (!dialogNode.open) dialogNode.showModal();
@@ -541,10 +545,33 @@
       document.querySelectorAll('[data-tip-amount]').forEach((button) => {
         button.disabled = state.tipPurchasedDiamonds < Number(button.dataset.tipAmount);
       });
+      document.querySelector('#tip-send-custom').disabled = state.tipPurchasedDiamonds < 10;
     } catch (error) {
       document.querySelector('#tip-eligible-balance').textContent =
         error.message || 'Could not check your tip balance. Try again.';
+      document.querySelector('#tip-send-custom').disabled = true;
     }
+  }
+
+  function requestTipConfirmation(amount) {
+    const dialogNode = document.querySelector('#tip-dialog');
+    const shareId = dialogNode.dataset.shareId || '';
+    const diamonds = Number(amount);
+    const status = document.querySelector('#tip-status');
+    if (!Number.isInteger(diamonds) || diamonds < 10 || diamonds > 100000) {
+      status.textContent = 'Minimum tip is 10 Diamonds. Enter a whole number up to 100,000.';
+      return;
+    }
+    if (state.tipPurchasedDiamonds === null || state.tipPurchasedDiamonds < diamonds) {
+      status.textContent = 'You don’t have enough purchased Diamonds for this tip.';
+      return;
+    }
+    state.tipConfirmation = { shareId, diamonds };
+    document.querySelector('#tip-confirm-message').textContent =
+      `Send 💎 ${diamonds.toLocaleString()} to ${document.querySelector('#tip-title').textContent.replace(/^Tip\s+/, '')} for “${document.querySelector('#tip-drop-name').textContent}”?`;
+    document.querySelector('#tip-confirmation').classList.remove('hidden');
+    document.querySelector('#tip-confirm-send').disabled = false;
+    status.textContent = '';
   }
 
   async function sendTip(amount) {
@@ -569,6 +596,7 @@
     }
 
     document.querySelectorAll('[data-tip-amount], #tip-send-custom').forEach((button) => { button.disabled = true; });
+    document.querySelector('#tip-confirm-send').disabled = true;
     status.textContent = 'Sending tip…';
     try {
       const response = await fetch(`${API_BASE}/api/tip`, {
@@ -586,6 +614,7 @@
       state.tipTotals[shareId] = Number(state.tipTotals[shareId] || 0) + Number(payload.diamonds || diamonds);
       refreshVisibleTipTotals(shareId);
       state.pendingTip = null;
+      state.tipConfirmation = null;
       status.textContent = 'Tip sent. Thanks for supporting this creator.';
       toast('Tip sent.');
       window.setTimeout(() => { if (dialogNode.open) dialogNode.close(); }, 900);
@@ -595,7 +624,9 @@
         button.disabled = state.tipPurchasedDiamonds !== null
           && state.tipPurchasedDiamonds < Number(button.dataset.tipAmount);
       });
-      document.querySelector('#tip-send-custom').disabled = false;
+      document.querySelector('#tip-send-custom').disabled = state.tipPurchasedDiamonds === null
+        || state.tipPurchasedDiamonds < 10;
+      document.querySelector('#tip-confirmation').classList.add('hidden');
     }
   }
 
@@ -746,14 +777,25 @@
     }
     const presetTip = event.target.closest('[data-tip-amount]');
     if (presetTip) {
-      sendTip(presetTip.dataset.tipAmount);
+      requestTipConfirmation(presetTip.dataset.tipAmount);
       return;
     }
     if (event.target.closest('#tip-send-custom')) {
-      sendTip(document.querySelector('#tip-custom-amount').value);
+      requestTipConfirmation(document.querySelector('#tip-custom-amount').value);
+      return;
+    }
+    if (event.target.closest('#tip-confirm-send')) {
+      if (state.tipConfirmation) sendTip(state.tipConfirmation.diamonds);
+      return;
+    }
+    if (event.target.closest('[data-tip-cancel]')) {
+      state.tipConfirmation = null;
+      document.querySelector('#tip-confirmation').classList.add('hidden');
+      document.querySelector('#tip-status').textContent = '';
       return;
     }
     if (event.target.closest('[data-close-tip]')) {
+      state.tipConfirmation = null;
       document.querySelector('#tip-dialog').close();
       return;
     }

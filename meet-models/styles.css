@@ -401,6 +401,12 @@ button { color: inherit; }
 .tip-custom-row { display: flex; gap: 8px; margin-top: 9px; }
 .tip-custom-row input { min-width: 0; flex: 1; padding: 0 10px; border: 1px solid var(--line); border-radius: 9px; background: #111216; color: var(--text); font: inherit; font-size: 12px; }
 .tip-custom-row button { padding: 0 13px; background: var(--green); border-color: transparent; color: white; }
+.tip-confirmation { margin-top: 10px; padding: 11px; border: 1px solid rgba(232, 201, 135, .3); border-radius: 10px; background: rgba(232, 201, 135, .07); }
+.tip-confirmation p { margin: 0; color: var(--text); font-size: 12px; line-height: 1.45; }
+.tip-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.tip-confirm-actions button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
+.tip-confirm-actions #tip-confirm-send { border-color: transparent; background: var(--green); color: white; }
+.tip-confirm-actions button:disabled { opacity: .55; cursor: wait; }
 .tip-status { min-height: 16px; margin-bottom: 0; }
 
 .empty-state {
