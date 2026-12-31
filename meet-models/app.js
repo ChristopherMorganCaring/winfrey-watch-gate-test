@@ -630,15 +630,16 @@
       return;
     }
     try {
-      const response = await fetch(`${API_BASE}/api/transactions`, {
+      const response = await fetch(PROFILE_API_URL, {
         method: 'POST', mode: 'cors', credentials: 'omit',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ init_data: tg.initData }), cache: 'no-store',
+        body: JSON.stringify({ init_data: tg.initData, include_transactions: true }), cache: 'no-store',
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Transaction history is unavailable.');
       loading.classList.add('hidden');
-      const items = Array.isArray(payload.items) ? payload.items : [];
+      if (!Array.isArray(payload.transactions)) throw new Error('Transaction history isn’t available yet. Please reopen WINFREY after the bot update finishes deploying.');
+      const items = payload.transactions;
       if (!items.length) {
         empty.classList.remove('hidden');
         return;
