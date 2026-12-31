@@ -750,6 +750,11 @@ button { color: inherit; }
   transition: opacity .18s, transform .18s;
 }
 .toast.show { transform: translate(50%, 0); opacity: 1; }
+.toast.tip-success {
+  border-color: rgba(232, 201, 135, .88);
+  box-shadow: 0 0 0 1px rgba(232, 201, 135, .2), 0 8px 28px rgba(0, 0, 0, .3);
+  color: #f4d68e;
+}
 
 @media (min-width: 760px) {
   .app-shell { padding-right: 32px; padding-left: 32px; }

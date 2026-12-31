@@ -717,8 +717,8 @@
       refreshVisibleTipTotals(shareId);
       state.pendingTip = null;
       state.tipConfirmation = null;
-      status.textContent = 'Tip sent. Thanks for supporting this creator.';
-      toast('Tip sent.');
+      status.textContent = 'Tip sent 😊 Thanks for supporting this creator';
+      toast('Tip sent 😊', 'tip-success');
       window.setTimeout(() => { if (dialogNode.open) dialogNode.close(); }, 900);
     } catch (error) {
       status.textContent = error.message || 'The tip could not be sent. Please try again.';
@@ -781,8 +781,9 @@
     });
   }
 
-  function toast(message) {
+  function toast(message, variant = '') {
     toastNode.textContent = message;
+    toastNode.classList.toggle('tip-success', variant === 'tip-success');
     toastNode.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastNode.classList.remove('show'), 2100);
