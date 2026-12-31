@@ -352,12 +352,17 @@ button { color: inherit; }
 .buy-button span { color: rgba(255, 255, 255, .88); font-size: 9px; font-weight: 550; }
 .buy-button:hover { background: #24b675; }
 .buy-button:active { transform: scale(.985); }
-.content-share {
+.tip-total {
+  display: inline-flex;
+  min-width: 0;
   min-height: 34px;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  color: var(--gold-soft);
   font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
 }
 .tip-button {
   flex: 0 0 auto;
@@ -614,6 +619,6 @@ button { color: inherit; }
   .drop-description { font-size: 8px; }
   .buy-button { padding: 8px 7px; font-size: 9px; }
   .buy-button span { font-size: 8px; }
-  .content-share { padding: 0 5px; font-size: 8px; }
+  .tip-total { padding: 0 2px; font-size: 8px; }
   .featured-card { flex-basis: 84%; }
 }

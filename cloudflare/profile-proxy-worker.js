@@ -1,5 +1,5 @@
 const RENDER_ORIGIN = 'https://winfreytest.onrender.com';
-const API_PATHS = new Set(['/api/profile', '/api/drop-event', '/api/trending', '/api/tip']);
+const API_PATHS = new Set(['/api/profile', '/api/drop-event', '/api/trending', '/api/tip', '/api/tip-stats']);
 
 function jsonResponse(payload, status) {
   return new Response(JSON.stringify(payload), {
@@ -34,7 +34,7 @@ export default {
       });
     }
 
-    const expectedMethod = url.pathname === '/api/trending' ? 'GET' : 'POST';
+    const expectedMethod = ['/api/trending', '/api/tip-stats'].includes(url.pathname) ? 'GET' : 'POST';
     if (request.method !== expectedMethod) {
       return jsonResponse({ error: 'Method not allowed' }, 405);
     }

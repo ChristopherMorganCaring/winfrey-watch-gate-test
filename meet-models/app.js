@@ -8,7 +8,7 @@
   const state = {
     creators: [], drops: [], filter: 'all', query: '', tab: 'explore', saved: loadSaved(),
     trendingOrder: [], trendingLoadedAt: 0, trendingRequest: null,
-    tipPurchasedDiamonds: null, pendingTip: null,
+    tipPurchasedDiamonds: null, pendingTip: null, tipTotals: Object.create(null),
   };
   const grid = document.querySelector('#drop-grid');
   const featured = document.querySelector('#featured-list');
@@ -279,6 +279,32 @@
     return `<button class="creator-link ${extraClass}" data-profile-id="${safe(creator.id)}">${safe(creator.name)}${creator.verified ? '<span class="verified" aria-label="Verified">✓</span>' : ''}</button>`;
   }
 
+  async function loadTipTotals() {
+    try {
+      const response = await fetch(`${API_BASE}/api/tip-stats`, {
+        method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      if (payload?.totals && typeof payload.totals === 'object') state.tipTotals = payload.totals;
+    } catch {}
+  }
+
+  function formatTipTotal(shareId) {
+    return Number(state.tipTotals[shareId] || 0).toLocaleString();
+  }
+
+  function refreshVisibleTipTotals(shareId) {
+    const total = formatTipTotal(shareId);
+    document.querySelectorAll('[data-tip-total-share]').forEach((node) => {
+      if (node.dataset.tipTotalShare === shareId) {
+        node.textContent = `💎 ${total}`;
+        node.title = `${total} Diamonds tipped on this drop`;
+        node.setAttribute('aria-label', `${total} Diamonds tipped on this drop`);
+      }
+    });
+  }
+
   function dropCard(drop, featuredCard = false) {
     const creator = drop.creator;
     const code = safe(drop.content_code || '');
@@ -299,7 +325,7 @@
         <div class="drop-actions">
           <button class="buy-button" data-buy-code="${code}" data-track-share="${safe(drop.share_id || '')}">${safe(priceLabel(drop))}<span>Unlock</span></button>
           <button class="tip-button" data-tip-share="${safe(drop.share_id || '')}" data-tip-title="${safe(drop.title || 'this drop')}" data-tip-creator="${safe(creator.name || 'creator')}">Tip</button>
-          <button class="share-button content-share" data-share-creator="${safe(creator.id)}" data-share-item="${safe(drop.share_id || '')}" data-track-share="${safe(drop.share_id || '')}" data-track-event="share" aria-label="Copy content link">Share</button>
+          <span class="tip-total" data-tip-total-share="${safe(drop.share_id || '')}" title="${formatTipTotal(drop.share_id || '')} Diamonds tipped on this drop" aria-label="${formatTipTotal(drop.share_id || '')} Diamonds tipped on this drop">💎 ${formatTipTotal(drop.share_id || '')}</span>
         </div>
       </div>
     </article>`;
@@ -434,7 +460,7 @@
         document.querySelector('#creator-total-earned').textContent = money(creatorStats.total_earned);
         document.querySelector('#creator-unpaid').textContent = money(creatorStats.unpaid);
         document.querySelector('#creator-paid-out').textContent = money(creatorStats.paid_out);
-        document.querySelector('#creator-tip-total').textContent = money(creatorStats.total_tips);
+        document.querySelector('#creator-tip-total').textContent = `💎 ${Number(creatorStats.total_tips_diamonds || 0).toLocaleString()}`;
         document.querySelector('#creator-sales-total').textContent = Number(creatorStats.completed_sales || 0).toLocaleString();
         document.querySelector('#creator-sales-week').textContent = Number(creatorStats.sales_last_7d || 0).toLocaleString();
       }
@@ -557,6 +583,8 @@
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'The tip could not be sent. Please try again.');
       state.tipPurchasedDiamonds = Number(payload.purchased_diamonds || 0);
+      state.tipTotals[shareId] = Number(state.tipTotals[shareId] || 0) + Number(payload.diamonds || diamonds);
+      refreshVisibleTipTotals(shareId);
       state.pendingTip = null;
       status.textContent = 'Tip sent. Thanks for supporting this creator.';
       toast('Tip sent.');
@@ -771,6 +799,7 @@
       await Promise.all(state.drops.map(async (drop) => {
         if (!drop.share_id) drop.share_id = await publicDropId(drop.creator.id, drop.content_code);
       }));
+      await loadTipTotals();
       render();
       if (startCreator && !initialProfileOpened) {
         const creator = state.creators.find((person) =>
