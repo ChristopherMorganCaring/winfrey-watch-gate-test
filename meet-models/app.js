@@ -434,6 +434,7 @@
         document.querySelector('#creator-total-earned').textContent = money(creatorStats.total_earned);
         document.querySelector('#creator-unpaid').textContent = money(creatorStats.unpaid);
         document.querySelector('#creator-paid-out').textContent = money(creatorStats.paid_out);
+        document.querySelector('#creator-tip-total').textContent = money(creatorStats.total_tips);
         document.querySelector('#creator-sales-total').textContent = Number(creatorStats.completed_sales || 0).toLocaleString();
         document.querySelector('#creator-sales-week').textContent = Number(creatorStats.sales_last_7d || 0).toLocaleString();
       }
@@ -525,8 +526,8 @@
     const shareId = dialogNode.dataset.shareId || '';
     const diamonds = Math.floor(Number(amount));
     const status = document.querySelector('#tip-status');
-    if (!Number.isFinite(diamonds) || diamonds < 1 || diamonds > 100000) {
-      status.textContent = 'Enter a whole number from 1 to 100,000.';
+    if (!Number.isFinite(diamonds) || diamonds < 10 || diamonds > 100000) {
+      status.textContent = 'Minimum tip is 10 Diamonds. Enter a whole number up to 100,000.';
       return;
     }
     if (!tg?.initData || !/^[0-9a-f]{16}$/.test(shareId)) {

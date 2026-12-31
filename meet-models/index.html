@@ -73,8 +73,10 @@
           </section>
           <section class="creator-overview hidden" id="creator-overview" aria-label="Creator overview">
             <section class="creator-earnings-panel">
-              <span class="eyebrow">TOTAL EARNED</span>
-              <strong class="creator-total-earned" id="creator-total-earned">$0.00</strong>
+              <div class="creator-earned-row">
+                <div><span class="eyebrow">TOTAL EARNED</span><strong class="creator-total-earned" id="creator-total-earned">$0.00</strong></div>
+                <div class="creator-tip-total"><span>Total tips</span><strong id="creator-tip-total">$0.00</strong></div>
+              </div>
               <div class="creator-earnings-split">
                 <div><span>Unpaid</span><strong id="creator-unpaid">$0.00</strong></div>
                 <div><span>Paid out</span><strong id="creator-paid-out">$0.00</strong></div>
@@ -137,7 +139,7 @@
         <button type="button" data-tip-amount="100">💎 100</button>
       </div>
       <div class="tip-custom-row">
-        <input id="tip-custom-amount" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="Custom amount" aria-label="Custom tip amount in purchased Diamonds" />
+        <input id="tip-custom-amount" type="number" min="10" max="100000" step="1" inputmode="numeric" placeholder="Minimum 10" aria-label="Custom tip amount in purchased Diamonds" />
         <button id="tip-send-custom" type="button">Send tip</button>
       </div>
       <p class="tip-status" id="tip-status" role="status" aria-live="polite"></p>

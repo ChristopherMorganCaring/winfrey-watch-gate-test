@@ -490,6 +490,10 @@ button { color: inherit; }
   background: radial-gradient(ellipse at 100% 0, rgba(232, 201, 135, .13), transparent 50%), linear-gradient(150deg, #1c1f25, #17191e);
 }
 .creator-total-earned { display: block; margin-top: 7px; color: var(--gold-soft); font-size: clamp(27px, 7vw, 38px); letter-spacing: -.5px; }
+.creator-earned-row { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.creator-tip-total { display: grid; gap: 5px; justify-items: end; padding-bottom: 3px; }
+.creator-tip-total span { color: var(--muted); font-size: 9px; }
+.creator-tip-total strong { color: #ddd1b0; font-size: 15px; font-weight: 650; }
 .creator-earnings-split, .creator-sales-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
 .creator-earnings-split > div, .creator-sales-grid > div { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .13); }
 .creator-earnings-split span, .creator-sales-grid span, .creator-referral-stats span { color: var(--muted); font-size: 9px; }
