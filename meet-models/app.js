@@ -661,8 +661,8 @@
         let description;
         if (isCreator) {
           description = item.kind === 'tip_received'
-            ? `${safe(item.counterparty || 'WINFREY member')} tipped you 💎 ${diamonds.toLocaleString()} · +${money(item.amount_usd)}`
-            : `${safe(item.counterparty || 'WINFREY member')} unlocked “${title}” · +${money(item.amount_usd)}`;
+            ? `${safe(item.counterparty || 'WINFREY member')} ${item.status === 'approved' ? 'tipped you' : 'sent a tip'} 💎 ${diamonds.toLocaleString()}${item.status === 'approved' ? ` +${money(item.amount_usd)}` : ''}`
+            : `${safe(item.counterparty || 'WINFREY member')} ${item.status === 'approved' ? 'unlocked' : 'requested'} “${title}”${item.status === 'approved' ? ` +${money(item.amount_usd)}` : ''}`;
         } else if (item.kind === 'content_unlock') {
           description = `Unlocked “${title}” · −💎 ${diamonds.toLocaleString()}`;
         } else if (item.kind === 'tip_sent') {
@@ -673,11 +673,14 @@
           description = `${title} · ${money(item.amount_usd)}`;
         }
         const time = `<time class="transaction-history-time">${safe(timeLabel(item.created_at))}</time>`;
+        const status = ({ approved: 'Successful', completed: 'Successful', success: 'Successful', pending: 'Pending', failed: 'Failed', rejected: 'Failed', cancelled: 'Failed' })[String(item.status || '').toLowerCase()] || 'Unknown';
+        const statusClass = status.toLowerCase();
+        const statusBadge = `<span class="transaction-status transaction-status-${statusClass}">${status}</span>`;
         const txid = `<span class="transaction-history-id">${safe(item.txid)}</span>`;
         if (isCreator) {
-          return `<details class="transaction-history-item transaction-history-expandable"><summary class="transaction-history-summary"><span class="transaction-history-description">${description}</span><span class="transaction-history-meta"><span>View details</span>${time}</span></summary><div class="transaction-history-details"><span>Transaction ID</span>${txid}</div></details>`;
+          return `<details class="transaction-history-item transaction-history-expandable"><summary class="transaction-history-summary"><span class="transaction-history-description">${description}</span><span class="transaction-history-meta"><span>View details</span>${statusBadge}</span><span class="transaction-history-date">${time}</span></summary><div class="transaction-history-details"><span>Transaction ID</span>${txid}</div></details>`;
         }
-        return `<article class="transaction-history-item"><p class="transaction-history-description">${description}</p><div class="transaction-history-meta">${txid}${time}</div></article>`;
+        return `<article class="transaction-history-item"><p class="transaction-history-description">${description}</p><div class="transaction-history-meta">${txid}${statusBadge}</div><div class="transaction-history-date">${time}</div></article>`;
       }).join('');
     } catch (historyError) {
       loading.classList.add('hidden');
