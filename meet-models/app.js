@@ -557,7 +557,7 @@
       document.querySelector('#verified-referrals-label').textContent = isCreator ? 'Verified direct referrals' : 'Verified referrals';
       if (isCreator) {
         const money = (amount) => Number(amount || 0).toLocaleString(undefined, {
-          style: 'currency', currency: 'USD', minimumFractionDigits: 2,
+          style: 'currency', currency: 'USD', minimumFractionDigits: 3, maximumFractionDigits: 3,
         });
         document.querySelector('#creator-total-earned').textContent = money(creatorStats.total_earned);
         document.querySelector('#creator-unpaid').textContent = money(creatorStats.unpaid);
@@ -646,7 +646,8 @@
       }
       const isCreator = Boolean(document.querySelector('#creator-overview')?.classList.contains('hidden') === false);
       const money = (value) => Number(value || 0).toLocaleString(undefined, {
-        style: 'currency', currency: 'USD', minimumFractionDigits: 2,
+        style: 'currency', currency: 'USD', minimumFractionDigits: isCreator ? 3 : 2,
+        maximumFractionDigits: isCreator ? 3 : 2,
       });
       const timeLabel = (value) => {
         const raw = String(value || '');
@@ -660,8 +661,8 @@
         let description;
         if (isCreator) {
           description = item.kind === 'tip_received'
-            ? `${safe(item.counterparty || 'WINFREY member')} tipped you 💎 ${diamonds.toLocaleString()} · ${money(item.amount_usd)}`
-            : `${safe(item.counterparty || 'WINFREY member')} unlocked “${title}” · ${money(item.amount_usd)}`;
+            ? `${safe(item.counterparty || 'WINFREY member')} tipped you 💎 ${diamonds.toLocaleString()} · +${money(item.amount_usd)}`
+            : `${safe(item.counterparty || 'WINFREY member')} unlocked “${title}” · +${money(item.amount_usd)}`;
         } else if (item.kind === 'content_unlock') {
           description = `Unlocked “${title}” · −💎 ${diamonds.toLocaleString()}`;
         } else if (item.kind === 'tip_sent') {
@@ -671,7 +672,12 @@
         } else {
           description = `${title} · ${money(item.amount_usd)}`;
         }
-        return `<article class="transaction-history-item"><p class="transaction-history-description">${description}</p><div class="transaction-history-meta"><span class="transaction-history-id">${safe(item.txid)}</span><time class="transaction-history-time">${safe(timeLabel(item.created_at))}</time></div></article>`;
+        const time = `<time class="transaction-history-time">${safe(timeLabel(item.created_at))}</time>`;
+        const txid = `<span class="transaction-history-id">${safe(item.txid)}</span>`;
+        if (isCreator) {
+          return `<details class="transaction-history-item transaction-history-expandable"><summary class="transaction-history-summary"><span class="transaction-history-description">${description}</span><span class="transaction-history-meta"><span>View details</span>${time}</span></summary><div class="transaction-history-details"><span>Transaction ID</span>${txid}</div></details>`;
+        }
+        return `<article class="transaction-history-item"><p class="transaction-history-description">${description}</p><div class="transaction-history-meta">${txid}${time}</div></article>`;
       }).join('');
     } catch (historyError) {
       loading.classList.add('hidden');
