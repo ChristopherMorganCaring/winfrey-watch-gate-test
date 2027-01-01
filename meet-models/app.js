@@ -213,7 +213,6 @@
     if (state.filter === 'photo') drops = drops.filter((drop) => drop.content_type !== 'bundle' && drop.preview_media_type === 'photo');
     if (state.filter === 'vip') drops = drops.filter((drop) =>
       (drop.creator.tags || []).some((tag) => String(tag).toLowerCase().includes('vip')));
-    if (state.filter === 'verified') drops = drops.filter((drop) => drop.creator.verified);
     const query = state.query.trim().toLowerCase();
     if (query) drops = drops.filter((drop) =>
       `${drop.title || ''} ${drop.description || ''} ${drop.creator.name || ''} ${(drop.creator.tags || []).join(' ')}`
@@ -299,7 +298,7 @@
   }
 
   function creatorButton(creator, extraClass = '') {
-    return `<button class="creator-link ${extraClass}" data-profile-id="${safe(creator.id)}">${safe(creator.name)}${creator.verified ? '<span class="verified" aria-label="Verified">✓</span>' : ''}</button>`;
+    return `<button class="creator-link ${extraClass}" data-profile-id="${safe(creator.id)}">${safe(creator.name)}</button>`;
   }
 
   async function loadTipTotals() {
@@ -442,18 +441,17 @@
     document.querySelector('#open-profile').classList.toggle('active', isProfile);
 
     const titles = {
-      explore: ['EXPLORE WINFREY', 'Latest drops'],
+      explore: ['', 'Latest drops'],
       trending: ['MOST EXPLORED', 'Trending this week'],
       saved: ['YOUR COLLECTION', 'Saved drops'],
     };
     const title = titles[state.tab] || titles.explore;
     document.querySelector('#feed-eyebrow').textContent = title[0];
+    document.querySelector('#feed-eyebrow').hidden = !title[0];
     document.querySelector('#feed-title').textContent = title[1];
 
     const visible = filteredDrops();
     grid.innerHTML = visible.map((drop) => dropCard(drop)).join('');
-    document.querySelector('#result-count').textContent = visible.length
-      ? `${visible.length} drop${visible.length === 1 ? '' : 's'}` : '';
 
     const highlights = featuredDrops();
     featured.innerHTML = highlights.map((drop) => dropCard(drop, true)).join('');
@@ -816,7 +814,7 @@
         <div class="creator-cover${image ? ' has-photo' : ''}">${image ? `<img src="${safe(image)}" alt="" />` : '<span>✦</span>'}</div>
         <div class="creator-profile-body">
           <span class="eyebrow">WINFREY CREATOR</span>
-          <h2>${safe(creator.name)} ${creator.verified ? '<span class="verified">✓</span>' : ''}</h2>
+          <h2>${safe(creator.name)}</h2>
           <p>${safe(creator.bio || 'Explore this creator’s latest drops.')}</p>
           <button class="share-link" data-share-creator="${safe(creator.id)}">Copy creator link</button>
           <div class="profile-drops">${drops.length ? drops.map((drop) => dropCard(drop)).join('') : '<p class="muted">New drops are on the way.</p>'}</div>
